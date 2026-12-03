@@ -11,6 +11,7 @@ import { utcDateToHtmlDateInputValue } from "@/lib/household-date-format";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { updateBankAccount } from "../actions";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import BankAccountMemberFields from "../BankAccountMemberFields";
 import SortCodeInput from "../SortCodeInput";
 import BankAccountStatusFields from "../BankAccountStatusFields";
@@ -260,6 +261,7 @@ export default async function BankAccountDetailPage({ params, searchParams }: Pa
             </div>
           </form>
         </section>
+        <EntityEventsSection entityKind="bank_account" entityId={account.id} />
       </div>
     </div>
   );

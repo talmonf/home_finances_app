@@ -17,6 +17,7 @@ import { formatCreditCardOptionLabel } from "@/lib/credit-card-label";
 import { CarLicenseRow } from "@/components/car-license-row";
 import { CarServiceRow } from "@/components/car-service-row";
 import { createCarService, updateCar } from "../actions";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -507,6 +508,8 @@ export default async function CarDetailsPage({ params, searchParams }: PageProps
             </div>
           )}
         </section>
+
+        <EntityEventsSection entityKind="car" entityId={car.id} />
       </div>
     </div>
   );

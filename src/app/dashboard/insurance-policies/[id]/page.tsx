@@ -10,6 +10,7 @@ import {
 import { SensitiveTextInput, SensitiveTextarea } from "@/components/sensitive-fields";
 import { maskSensitiveText } from "@/lib/privacy-display";
 import { EntityUrlsPanel } from "@/components/entity-urls-panel";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import { HouseholdDateField } from "@/components/household-date-field";
 import { formatHouseholdDate, utcDateToHtmlDateInputValue } from "@/lib/household-date-format";
 import {
@@ -555,6 +556,7 @@ export default async function EditInsurancePolicyPage({ params, searchParams }: 
             />
           </section>
         ) : null}
+        <EntityEventsSection entityKind="insurance_policy" entityId={id} />
       </div>
     </div>
   );

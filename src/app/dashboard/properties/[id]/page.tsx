@@ -16,6 +16,7 @@ import { redirect } from "next/navigation";
 import { ConfirmDeleteForm } from "@/components/confirm-delete";
 import { createUtility, updateProperty, deleteUtility } from "../actions";
 import { UtilityModalForm } from "../utility-modal-form";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -460,6 +461,8 @@ export default async function PropertyDetailPage({ params, searchParams }: PageP
             />
           ) : null}
         </section>
+
+        <EntityEventsSection entityKind="property" entityId={property.id} />
       </div>
     </div>
   );

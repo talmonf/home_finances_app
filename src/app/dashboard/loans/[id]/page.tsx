@@ -2,6 +2,7 @@ import { prisma, requireHouseholdMember, getCurrentHouseholdId, getCurrentHouseh
 import { maskSensitiveText } from "@/lib/privacy-display";
 import { utcDateToHtmlDateInputValue } from "@/lib/household-date-format";
 import { LoanDocumentPanel } from "@/components/loan-document-panel";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoanForm } from "../LoanForm";
@@ -138,6 +139,8 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
           documentDateIso={utcDateToHtmlDateInputValue(loan.document_date)}
           isHebrew={isHebrew}
         />
+
+        <EntityEventsSection entityKind="loan" entityId={loan.id} />
       </div>
     </div>
   );

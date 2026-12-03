@@ -14,6 +14,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ConfirmDeleteFormActionButton } from "@/components/confirm-delete";
 import { createTrip, updateTrip, deleteTrip } from "./actions";
+import { EntityEventsPanel, loadFinancialEventsForEntities } from "@/components/entity-events-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,12 @@ export default async function TripsPage({ searchParams }: PageProps) {
       orderBy: { full_name: "asc" },
     }),
   ]);
+
+  const tripEvents = await loadFinancialEventsForEntities(
+    householdId,
+    "trip",
+    trips.map((trip) => trip.id),
+  );
 
   return (
     <div className="flex min-h-screen justify-center bg-slate-950 px-4 py-10">
@@ -132,7 +139,8 @@ export default async function TripsPage({ searchParams }: PageProps) {
           ) : (
             <div className="space-y-3">
               {trips.map((trip) => (
-                <form key={trip.id} action={updateTrip} className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div key={trip.id} className="space-y-3">
+                <form action={updateTrip} className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
                   <input type="hidden" name="id" value={trip.id} />
                   <div>
                     <label className="mb-1 block text-xs text-slate-400">Name</label>
@@ -219,6 +227,16 @@ export default async function TripsPage({ searchParams }: PageProps) {
                     </ConfirmDeleteFormActionButton>
                   </div>
                 </form>
+                <EntityEventsPanel
+                  entityKind="trip"
+                  entityId={trip.id}
+                  events={tripEvents.get(trip.id) ?? []}
+                  dateDisplayFormat={dateDisplayFormat}
+                  obfuscate={obfuscate}
+                  isHebrew={isHebrew}
+                  returnTo={`/dashboard/trips#event-entity-${trip.id}`}
+                />
+                </div>
               ))}
             </div>
           )}

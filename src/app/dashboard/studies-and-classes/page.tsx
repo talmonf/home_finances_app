@@ -11,6 +11,8 @@ import { formatHouseholdDate } from "@/lib/household-date-format";
 import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Fragment } from "react";
+import { EntityEventsPanel, loadFinancialEventsForEntities } from "@/components/entity-events-panel";
 import { createStudyOrClass, toggleStudyOrClassActive } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +62,12 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
       orderBy: { full_name: "asc" },
     }),
   ]);
+
+  const studyEvents = await loadFinancialEventsForEntities(
+    householdId,
+    "study",
+    studies.map((study) => study.id),
+  );
 
   return (
     <div className="flex min-h-screen justify-center bg-slate-950 px-4 py-10">
@@ -276,7 +284,8 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
                 </thead>
                 <tbody>
                   {studies.map((s) => (
-                    <tr key={s.id} className="border-b border-slate-700/80 hover:bg-slate-800/40">
+                    <Fragment key={s.id}>
+                    <tr className="border-b border-slate-700/80 hover:bg-slate-800/40">
                       <td className="px-4 py-3 text-slate-100">
                         {maskSensitiveText(obfuscate, s.name)}
                       </td>
@@ -319,6 +328,20 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
                         </form>
                       </td>
                     </tr>
+                    <tr className="border-b border-slate-700/80 bg-slate-950/30">
+                      <td colSpan={9} className="px-4 py-3">
+                        <EntityEventsPanel
+                          entityKind="study"
+                          entityId={s.id}
+                          events={studyEvents.get(s.id) ?? []}
+                          dateDisplayFormat={dateDisplayFormat}
+                          obfuscate={obfuscate}
+                          isHebrew={isHebrew}
+                          returnTo={`/dashboard/studies-and-classes#event-entity-${s.id}`}
+                        />
+                      </td>
+                    </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

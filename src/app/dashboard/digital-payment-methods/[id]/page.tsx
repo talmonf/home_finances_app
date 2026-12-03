@@ -12,6 +12,7 @@ import { maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { updateDigitalPaymentMethod } from "../actions";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -253,6 +254,7 @@ export default async function DigitalPaymentMethodDetailPage({ params, searchPar
             </div>
           </form>
         </section>
+        <EntityEventsSection entityKind="digital_payment_method" entityId={method.id} />
       </div>
     </div>
   );

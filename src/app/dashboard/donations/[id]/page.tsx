@@ -9,6 +9,7 @@ import { formatCreditCardOptionLabel } from "@/lib/credit-card-label";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DonationForm } from "../DonationForm";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import { updateDonation } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -175,6 +176,7 @@ export default async function EditDonationPage({ params, searchParams }: PagePro
           uiLanguage={uiLanguage}
           dateDisplayFormat={dateDisplayFormat}
         />
+        <EntityEventsSection entityKind="donation" entityId={donation.id} />
       </div>
     </div>
   );

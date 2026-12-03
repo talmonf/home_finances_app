@@ -27,6 +27,7 @@ const RULES: { prefix: string; sectionId: SectionId }[] = [
   { prefix: "/dashboard/trips", sectionId: "trips" },
   { prefix: "/dashboard/tasks", sectionId: "tasks" },
   { prefix: "/dashboard/loans", sectionId: "loans" },
+  { prefix: "/dashboard/events", sectionId: "events" },
   { prefix: "/dashboard/reports", sectionId: "reports" },
   { prefix: "/dashboard/identities", sectionId: "familyMembers" },
 ];

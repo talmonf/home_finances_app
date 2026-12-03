@@ -14,6 +14,7 @@ Run scripts **in numeric order** (001 → 002 → …), not in the order listed 
 
 Check off each script after you run it. Newest first — same order as the detailed table below. Skip items your DB already has.
 
+- [x] 155_financial_events.sql
 - [x] 154_loans_page_link_activity.sql
 - [x] 153_loans_document.sql
 - [x] 152_insurance_policy_payment.sql
@@ -175,6 +176,7 @@ Check off each script after you run it. Newest first — same order as the detai
 
 | #   | Script | Type | Description |
 |-----|--------|------|-------------|
+| 155 | `155_financial_events.sql` | CREATE | `financial_events`: dated journal entries linked to a household record (loan taken or repaid, asset bought or sold, or a custom note). The linked record is not updated. |
 | 154 | `154_loans_page_link_activity.sql` | ALTER/CREATE | `loans`: loan page URL, repayment type, term in months, linked product name and number. Tables `loan_balance_updates` and `loan_repayments`. |
 | 153 | `153_loans_document.sql` | ALTER | `loans`: optional loan document in object storage (`document_file_*`, `document_storage_*`, `document_uploaded_at`) and optional `document_date`. |
 | 152 | `152_insurance_policy_payment.sql` | ALTER | `insurance_policies`: optional payment method (`bank_account` or `credit_card`), bank account, credit card, payment date, and credit-card installment count. |

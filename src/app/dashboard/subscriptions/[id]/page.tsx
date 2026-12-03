@@ -15,6 +15,7 @@ import { maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { updateSubscription } from "../actions";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -315,6 +316,7 @@ export default async function EditSubscriptionPage({ params, searchParams }: Pag
             </div>
           </form>
         </section>
+        <EntityEventsSection entityKind="subscription" entityId={subscription.id} />
       </div>
     </div>
   );

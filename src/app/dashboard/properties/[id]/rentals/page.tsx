@@ -11,6 +11,7 @@ import { formatHouseholdDate } from "@/lib/household-date-format";
 import { formatRentalTypeLabel } from "@/lib/rental-labels";
 import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import { RentalDetailPanel } from "./rental-detail-panel";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import { RentalModalForm } from "./rental-modal-form";
 import { RentalsTableClient, type RentalTableRow } from "./rentals-table-client";
 import { RENTAL_PAYMENT_METHODS } from "./rental-form-constants";
@@ -202,6 +203,7 @@ export default async function PropertyRentalsPage({ params, searchParams }: Page
         />
 
         {selectedRental ? (
+          <>
           <RentalDetailPanel
             rental={selectedRental}
             propertyId={property.id}
@@ -220,6 +222,12 @@ export default async function PropertyRentalsPage({ params, searchParams }: Page
             dateDisplayFormat={dateDisplayFormat}
             obfuscate={obfuscate}
           />
+          <EntityEventsSection
+            entityKind="rental"
+            entityId={selectedRental.id}
+            returnTo={`/dashboard/properties/${property.id}/rentals?rentalId=${encodeURIComponent(selectedRental.id)}`}
+          />
+          </>
         ) : null}
 
         {modalMode === "new" ? (

@@ -13,6 +13,7 @@ export type SectionId =
   | "subscriptions"
   | "donations"
   | "loans"
+  | "events"
   | "insurancePolicies"
   | "savingsPolicies"
   | "cars"
@@ -167,6 +168,13 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
     description: "Mortgages and loans with repayment schedule and maturity.",
   },
   {
+    id: "events",
+    group: "ongoing",
+    title: "Events",
+    href: "/dashboard/events",
+    description: "Dated notes you choose to report, linked to a loan, asset, or other record.",
+  },
+  {
     id: "insurancePolicies",
     group: "ongoing",
     title: "Insurance policies",
@@ -230,6 +238,7 @@ const HE_TRANSLATIONS: Record<SectionId, { title: string; description: string; c
   subscriptions: { title: "מנויים", description: "מנויים חוזרים, תאריכי חידוש ותשלומים." },
   donations: { title: "תרומות", description: "ניהול תרומות חד פעמיות ומתמשכות." },
   loans: { title: "הלוואות", description: "משכנתאות והלוואות כולל מועדי החזר." },
+  events: { title: "אירועים", description: "אירועים שבחרתם לדווח, מקושרים להלוואה, נכס או רשומה אחרת." },
   insurancePolicies: {
     title: "פוליסות ביטוח",
     description: "ביטוח רכב, בריאות, דירה, חיים ועוד — פרמיות ותאריכי חידוש.",

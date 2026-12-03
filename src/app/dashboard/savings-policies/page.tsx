@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth";
 import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import { EntityUrlsPanel } from "@/components/entity-urls-panel";
+import { EntityEventsPanel, loadFinancialEventsForEntities } from "@/components/entity-events-panel";
 import { DashboardAddButton } from "@/components/dashboard-add-button";
 import { DashboardModal } from "@/components/dashboard-modal";
 import { HouseholdDateField } from "@/components/household-date-field";
@@ -101,6 +102,7 @@ export default async function SavingsPoliciesPage({ searchParams }: PageProps) {
     .reduce((sum, p) => sum + Number(p.monthly_contribution!.toString()), 0);
 
   const savingsPolicyIds = policies.map((p) => p.id);
+  const savingsEvents = await loadFinancialEventsForEntities(householdId, "savings_policy", savingsPolicyIds);
   const savingsEntityUrls =
     !showEntityUrlPanels || savingsPolicyIds.length === 0
       ? []
@@ -520,6 +522,19 @@ export default async function SavingsPoliciesPage({ searchParams }: PageProps) {
                           </td>
                         </tr>
                       ) : null}
+                      <tr className="border-b border-slate-700/80 bg-slate-950/30">
+                        <td colSpan={8} className="px-4 py-3">
+                          <EntityEventsPanel
+                            entityKind="savings_policy"
+                            entityId={p.id}
+                            events={savingsEvents.get(p.id) ?? []}
+                            dateDisplayFormat={dateDisplayFormat}
+                            obfuscate={obfuscate}
+                            isHebrew={isHebrew}
+                            returnTo={`/dashboard/savings-policies#event-entity-${p.id}`}
+                          />
+                        </td>
+                      </tr>
                     </Fragment>
                   ))}
                 </tbody>

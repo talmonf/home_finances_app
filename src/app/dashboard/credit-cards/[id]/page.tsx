@@ -12,6 +12,7 @@ import { maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { updateCreditCard } from "../actions";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import ExpiryMonthYearInput from "../ExpiryMonthYearInput";
 
 export const dynamic = "force-dynamic";
@@ -371,6 +372,7 @@ export default async function EditCreditCardPage({ params, searchParams }: PageP
             </Link>
           </div>
         </form>
+        <EntityEventsSection entityKind="credit_card" entityId={card.id} />
       </div>
     </div>
   );

@@ -130,6 +130,7 @@ model households {
   family_marriages                   family_marriages[]
   family_special_dates               family_special_dates[]
   family_calendar_sync_events        family_calendar_sync_events[]
+  financial_events                   financial_events[]
 }
 
 model loans {
@@ -204,6 +205,27 @@ model loan_repayments {
   loan      loans      @relation(fields: [loan_id], references: [id], onDelete: Cascade)
 
   @@index([loan_id, paid_on])
+}
+
+/// Dated journal entries the household chose to report. They do not change the linked record.
+model financial_events {
+  id           String   @id @default(uuid())
+  household_id String
+  event_date   DateTime
+  event_kind   String
+  title        String?
+  entity_kind  String
+  entity_id    String
+  amount       Decimal? @db.Decimal(15, 2)
+  currency     String?
+  notes        String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  household households @relation(fields: [household_id], references: [id], onDelete: Cascade)
+
+  @@index([household_id, event_date])
+  @@index([household_id, entity_kind, entity_id])
 }
 
 model household_enabled_sections {

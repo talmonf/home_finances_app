@@ -23,6 +23,7 @@ import {
   updateJob,
 } from "../actions";
 import { ConfirmDeleteForm } from "@/components/confirm-delete";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import { ProxiedFileOpenDownloadLinks } from "@/components/file-open-download-links";
 import JobDocumentUpload from "./JobDocumentUpload";
 
@@ -395,6 +396,7 @@ export default async function JobDetailsPage({ params, searchParams }: PageProps
             </div>
           )}
         </section>
+        <EntityEventsSection entityKind="job" entityId={job.id} />
       </div>
     </div>
   );

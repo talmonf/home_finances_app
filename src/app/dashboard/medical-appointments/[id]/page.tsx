@@ -15,6 +15,7 @@ import {
   type MedicalReimbursementSource,
 } from "@/generated/prisma/enums";
 import { SensitiveTextInput, SensitiveTextarea } from "@/components/sensitive-fields";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 import { formatCreditCardOptionLabel } from "@/lib/credit-card-label";
 import { maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
@@ -465,6 +466,7 @@ export default async function EditMedicalAppointmentPage({ params, searchParams 
             </div>
           </form>
         </section>
+        <EntityEventsSection entityKind="medical_appointment" entityId={appointment.id} />
       </div>
     </div>
   );

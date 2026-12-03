@@ -12,6 +12,7 @@ import { FamilyMemberRelationshipFields } from "@/components/family-member-relat
 import { SensitiveTextInput, SensitiveTextarea } from "@/components/sensitive-fields";
 import { maskSensitiveText } from "@/lib/privacy-display";
 import { updateFamilyMember } from "../actions";
+import { EntityEventsSection } from "@/components/entity-events-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -201,6 +202,7 @@ export default async function EditFamilyMemberPage({ params, searchParams }: Pag
             </button>
           </div>
         </form>
+        <EntityEventsSection entityKind="family_member" entityId={member.id} />
       </div>
     </div>
   );
