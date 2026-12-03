@@ -1,7 +1,11 @@
-import { prisma, requireHouseholdMember, getCurrentHouseholdId, getCurrentUiLanguage } from "@/lib/auth";
+import { prisma, requireHouseholdMember, getCurrentHouseholdId, getCurrentHouseholdDateDisplayFormat, getCurrentObfuscateSensitive, getCurrentUiLanguage } from "@/lib/auth";
+import { maskSensitiveText } from "@/lib/privacy-display";
+import { utcDateToHtmlDateInputValue } from "@/lib/household-date-format";
+import { LoanDocumentPanel } from "@/components/loan-document-panel";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoanForm } from "../LoanForm";
+import { LoanActivitySections } from "../LoanActivity";
 import { updateLoan } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +15,7 @@ type PageProps = {
   searchParams?: Promise<{
     error?: string;
     updated?: string;
+    activity?: string;
   }>;
 };
 
@@ -24,6 +29,8 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
   const householdId = await getCurrentHouseholdId();
   if (!householdId) redirect("/");
   const uiLanguage = await getCurrentUiLanguage();
+  const dateDisplayFormat = await getCurrentHouseholdDateDisplayFormat();
+  const obfuscate = await getCurrentObfuscateSensitive();
   const isHebrew = uiLanguage === "he";
 
   const { id } = await params;
@@ -31,6 +38,10 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
 
   const loan = await prisma.loans.findFirst({
     where: { id, household_id: householdId },
+    include: {
+      balance_updates: { orderBy: { as_of_date: "desc" } },
+      repayments: { orderBy: { paid_on: "desc" } },
+    },
   });
 
   if (!loan) {
@@ -43,6 +54,11 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
     currency: loan.currency,
     institution_name: loan.institution_name,
     loan_number: loan.loan_number,
+    loan_page_url: loan.loan_page_url,
+    repayment_type: loan.repayment_type ?? "",
+    term_months: loan.term_months,
+    linked_product_name: loan.linked_product_name,
+    linked_product_number: loan.linked_product_number,
     interest_rate_mode: loan.interest_rate_linked_index
       ? ("indexed" as const)
       : loan.interest_rate_percent != null
@@ -73,7 +89,11 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
               {isHebrew ? "חזרה להלוואות →" : "← Back to loans"}
             </Link>
             <h1 className="text-2xl font-semibold text-slate-50">{isHebrew ? "עריכת הלוואה" : "Edit loan"}</h1>
-            <p className="text-sm text-slate-400">Update amounts, schedule, and status.</p>
+            <p className="text-sm text-slate-400">
+              {isHebrew
+                ? "עדכון פרטי ההלוואה, יתרות, החזרים ומסמך."
+                : "Update the loan, record balances and repayments, and attach the document."}
+            </p>
           </div>
 
           {resolvedSearchParams?.error && (
@@ -81,14 +101,43 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
               {decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))}
             </div>
           )}
-          {resolvedSearchParams?.updated && !resolvedSearchParams?.error && (
+          {(resolvedSearchParams?.updated || resolvedSearchParams?.activity) && !resolvedSearchParams?.error && (
             <div className="rounded-lg border border-emerald-600 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-100">
-              {isHebrew ? "עודכן." : "Updated."}
+              {resolvedSearchParams.activity === "balance"
+                ? isHebrew
+                  ? "היתרה נשמרה."
+                  : "Balance saved."
+                : resolvedSearchParams.activity === "repayment"
+                  ? isHebrew
+                    ? "ההחזר נשמר."
+                    : "Repayment saved."
+                  : isHebrew
+                    ? "עודכן."
+                    : "Updated."}
             </div>
           )}
         </header>
 
         <LoanForm action={updateLoan} loanId={loan.id} initial={initial} uiLanguage={uiLanguage} />
+
+        <LoanActivitySections
+          loanId={loan.id}
+          currency={loan.currency}
+          balanceUpdates={loan.balance_updates}
+          repayments={loan.repayments}
+          dateDisplayFormat={dateDisplayFormat}
+          obfuscate={obfuscate}
+          isHebrew={isHebrew}
+        />
+
+        <LoanDocumentPanel
+          loanId={loan.id}
+          hasFile={Boolean(loan.document_storage_key)}
+          displayFileName={maskSensitiveText(obfuscate, loan.document_file_name)}
+          downloadFileName={loan.document_file_name ?? undefined}
+          documentDateIso={utcDateToHtmlDateInputValue(loan.document_date)}
+          isHebrew={isHebrew}
+        />
       </div>
     </div>
   );

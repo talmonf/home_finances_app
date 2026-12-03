@@ -12,6 +12,14 @@ datasource db {
   provider = "postgresql"
 }
 
+enum LoanRepaymentType {
+  regular
+  interest_only
+  balloon
+
+  @@map("loan_repayment_type")
+}
+
 // Must match migration 051: PostgreSQL type name is household_date_display_format (not Prisma’s default PascalCase).
 enum HouseholdDateDisplayFormat {
   YMD
@@ -79,6 +87,8 @@ model households {
   job_documents           job_documents[]
   job_payroll_entries     job_payroll_entries[]
   loans                   loans[]
+  loan_balance_updates    loan_balance_updates[]
+  loan_repayments         loan_repayments[]
   therapy_settings                  therapy_settings?
   therapy_expense_categories        therapy_expense_categories[]
   therapy_service_programs          therapy_service_programs[]
@@ -139,12 +149,61 @@ model loans {
   total_repayment_amount   Decimal?  @db.Decimal(15, 2)
   purpose                  String?
   notes                    String?
+  /// Lender page for this loan.
+  loan_page_url            String?
+  repayment_type           LoanRepaymentType?
+  term_months              Int?
+  /// Savings product or policy the loan is taken against.
+  linked_product_name      String?
+  linked_product_number    String?
+  /// Calendar date printed on the attached loan document (agreement, schedule, etc.).
+  document_date            DateTime?
+  document_file_name       String?
+  document_mime_type       String?
+  document_storage_bucket  String?
+  document_storage_key     String?
+  document_storage_url     String?
+  document_uploaded_at     DateTime?
   is_active                Boolean   @default(true)
   created_at               DateTime  @default(now())
   updated_at               DateTime  @updatedAt
 
-  household   households     @relation(fields: [household_id], references: [id], onDelete: Cascade)
-  transactions transactions[]
+  household       households             @relation(fields: [household_id], references: [id], onDelete: Cascade)
+  transactions    transactions[]
+  balance_updates loan_balance_updates[]
+  repayments      loan_repayments[]
+}
+
+model loan_balance_updates {
+  id             String   @id @default(uuid())
+  household_id   String
+  loan_id        String
+  as_of_date     DateTime
+  balance_amount Decimal  @db.Decimal(15, 2)
+  note           String?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  household households @relation(fields: [household_id], references: [id], onDelete: Cascade)
+  loan      loans      @relation(fields: [loan_id], references: [id], onDelete: Cascade)
+
+  @@index([loan_id, as_of_date])
+}
+
+model loan_repayments {
+  id           String   @id @default(uuid())
+  household_id String
+  loan_id      String
+  paid_on      DateTime
+  amount       Decimal  @db.Decimal(15, 2)
+  note         String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  household households @relation(fields: [household_id], references: [id], onDelete: Cascade)
+  loan      loans      @relation(fields: [loan_id], references: [id], onDelete: Cascade)
+
+  @@index([loan_id, paid_on])
 }
 
 model household_enabled_sections {

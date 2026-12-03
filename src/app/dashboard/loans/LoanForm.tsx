@@ -11,6 +11,11 @@ type LoanFormInitialValues = {
   currency?: string | null;
   institution_name?: string | null;
   loan_number?: string | null;
+  loan_page_url?: string | null;
+  repayment_type?: string | null;
+  term_months?: number | null;
+  linked_product_name?: string | null;
+  linked_product_number?: string | null;
   interest_rate_mode?: "none" | "fixed" | "indexed";
   interest_rate_percent?: string | null;
   interest_rate_linked_index?: string | null;
@@ -89,6 +94,102 @@ export function LoanForm({
           name="loan_number"
           type="text"
           value={initial?.loan_number ?? ""}
+          className={fieldClass}
+        />
+      </div>
+
+      <div className="lg:col-span-2">
+        <label htmlFor="loan_page_url" className="mb-1 block text-xs font-medium text-slate-400">
+          {isHebrew ? "עמוד ההלוואה" : "Loan page"}
+        </label>
+        <SensitiveTextInput
+          obfuscate={obfuscate}
+          id="loan_page_url"
+          name="loan_page_url"
+          type="text"
+          inputMode="url"
+          value={initial?.loan_page_url ?? ""}
+          className={fieldClass}
+          placeholder="https://"
+        />
+        {initial?.loan_page_url && !obfuscate ? (
+          <a
+            href={initial.loan_page_url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 inline-block text-xs text-sky-400 hover:text-sky-300"
+          >
+            {isHebrew ? "פתיחת עמוד ההלוואה" : "Open loan page"}
+          </a>
+        ) : (
+          <p className="mt-1 text-xs text-slate-500">
+            {isHebrew ? "קישור לעמוד ההלוואה אצל הגוף המלווה." : "Link to this loan on the lender's site."}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="repayment_type" className="mb-1 block text-xs font-medium text-slate-400">
+          {isHebrew ? "סוג גבייה" : "Repayment type"}
+        </label>
+        <select
+          id="repayment_type"
+          name="repayment_type"
+          defaultValue={initial?.repayment_type || ""}
+          className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+        >
+          <option value="">{isHebrew ? "לא צוין" : "Not specified"}</option>
+          <option value="regular">{isHebrew ? "החזר חודשי רגיל" : "Regular monthly"}</option>
+          <option value="interest_only">{isHebrew ? "ריבית בלבד" : "Interest only"}</option>
+          <option value="balloon">{isHebrew ? "גישור (בלון)" : "Balloon"}</option>
+        </select>
+        <p className="mt-1 text-xs text-slate-500">
+          {isHebrew
+            ? "ריבית בלבד: קרן בסוף התקופה. גישור: ללא תשלום עד הפירעון הסופי."
+            : "Interest only pays the principal at the end. Balloon pays nothing until the final date."}
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="term_months" className="mb-1 block text-xs font-medium text-slate-400">
+          {isHebrew ? "תקופה (חודשים)" : "Term (months)"}
+        </label>
+        <input
+          id="term_months"
+          name="term_months"
+          type="number"
+          min={1}
+          max={600}
+          defaultValue={initial?.term_months ?? ""}
+          className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+        />
+      </div>
+
+      <div>
+        <label htmlFor="linked_product_name" className="mb-1 block text-xs font-medium text-slate-400">
+          {isHebrew ? "מוצר מקושר" : "Linked product"}
+        </label>
+        <SensitiveTextInput
+          obfuscate={obfuscate}
+          id="linked_product_name"
+          name="linked_product_name"
+          type="text"
+          value={initial?.linked_product_name ?? ""}
+          className={fieldClass}
+          placeholder={isHebrew ? "למשל קרן השתלמות" : "For example, a savings fund"}
+        />
+      </div>
+
+      <div>
+        <label htmlFor="linked_product_number" className="mb-1 block text-xs font-medium text-slate-400">
+          {isHebrew ? "מס' קופה / פוליסה" : "Fund / policy number"}
+        </label>
+        <SensitiveTextInput
+          obfuscate={obfuscate}
+          id="linked_product_number"
+          name="linked_product_number"
+          type="text"
+          value={initial?.linked_product_number ?? ""}
           className={fieldClass}
         />
       </div>

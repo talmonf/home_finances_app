@@ -12,6 +12,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardAddButton } from "@/components/dashboard-add-button";
 import { DashboardModal } from "@/components/dashboard-modal";
+import { ProxiedFileOpenDownloadLinks } from "@/components/file-open-download-links";
 import { createLoan } from "./actions";
 import { LoanForm } from "./LoanForm";
 
@@ -48,6 +49,16 @@ function formatPercent(value: unknown, digits = 2) {
       : Number(value);
   if (Number.isNaN(n)) return null;
   return `${n.toLocaleString("en-IL", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+}
+
+function repaymentTypeLabel(
+  value: "regular" | "interest_only" | "balloon" | null,
+  isHebrew: boolean,
+) {
+  if (value === "regular") return isHebrew ? "החזר חודשי רגיל" : "Regular monthly";
+  if (value === "interest_only") return isHebrew ? "ריבית בלבד" : "Interest only";
+  if (value === "balloon") return isHebrew ? "גישור (בלון)" : "Balloon";
+  return null;
 }
 
 function formatLoanInterestRate(loan: {
@@ -87,6 +98,9 @@ export default async function LoansPage({ searchParams }: PageProps) {
   const rows = await prisma.loans.findMany({
     where: { household_id: householdId },
     orderBy: [{ created_at: "desc" }],
+    include: {
+      balance_updates: { orderBy: { as_of_date: "desc" }, take: 1 },
+    },
   });
 
   return (
@@ -99,8 +113,9 @@ export default async function LoansPage({ searchParams }: PageProps) {
             </Link>
             <h1 className="text-2xl font-semibold text-slate-50">Loans</h1>
             <p className="text-sm text-slate-400">
-              Track loan principal, lender, monthly payment schedule, maturity, and purpose. Active loans with a
-              repayment day or maturity appear on Upcoming renewals.
+              Track loan principal, lender, repayment type, and the savings product the loan is against. Open a
+              loan to add its page link, balances, repayments, and document. Active loans with a repayment day or
+              maturity appear on Upcoming renewals.
             </p>
           </div>
 
@@ -148,6 +163,7 @@ export default async function LoansPage({ searchParams }: PageProps) {
                     <th className="px-4 py-3 font-medium text-slate-300">Total repay</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Purpose</th>
                     <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "סטטוס" : "Status"}</th>
+                    <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "מסמך" : "Document"}</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Actions</th>
                   </tr>
                 </thead>
@@ -155,7 +171,29 @@ export default async function LoansPage({ searchParams }: PageProps) {
                   {rows.map((loan) => (
                     <tr key={loan.id} className="border-b border-slate-700/80 hover:bg-slate-800/40">
                       <td className="px-4 py-3 text-slate-100">
-                        {maskSensitiveText(obfuscate, loan.institution_name)}
+                        <div>{maskSensitiveText(obfuscate, loan.institution_name)}</div>
+                        {loan.linked_product_name ? (
+                          <div className="text-xs text-slate-500">
+                            {maskSensitiveText(obfuscate, loan.linked_product_name)}
+                            {loan.linked_product_number
+                              ? ` · ${maskSensitiveText(obfuscate, loan.linked_product_number)}`
+                              : ""}
+                          </div>
+                        ) : null}
+                        {loan.loan_page_url ? (
+                          obfuscate ? (
+                            <div className="text-xs text-slate-500">{maskSensitiveText(obfuscate, loan.loan_page_url)}</div>
+                          ) : (
+                            <a
+                              href={loan.loan_page_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs text-sky-400 hover:text-sky-300"
+                            >
+                              {isHebrew ? "עמוד ההלוואה" : "Loan page"}
+                            </a>
+                          )
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
                         {maskSensitiveText(obfuscate, loan.loan_number) || "—"}
@@ -168,6 +206,17 @@ export default async function LoansPage({ searchParams }: PageProps) {
                           obfuscate,
                           `${formatMoney(loan.loan_amount)} ${loan.currency}`,
                         )}
+                        {loan.balance_updates[0] ? (
+                          <div className="text-xs text-slate-500">
+                            {isHebrew ? "יתרה" : "Balance"}{" "}
+                            {formatHouseholdDate(loan.balance_updates[0].as_of_date, dateDisplayFormat)}
+                            :{" "}
+                            {maskSensitiveAmount(
+                              obfuscate,
+                              `${formatMoney(loan.balance_updates[0].balance_amount)} ${loan.currency}`,
+                            )}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
                         {maskSensitiveAmount(obfuscate, formatLoanInterestRate(loan))}
@@ -177,6 +226,20 @@ export default async function LoansPage({ searchParams }: PageProps) {
                           obfuscate,
                           `${formatMoney(loan.monthly_repayment_amount)} ${loan.currency}`,
                         )}
+                        {repaymentTypeLabel(loan.repayment_type, isHebrew) ? (
+                          <div className="text-xs text-slate-500">
+                            {repaymentTypeLabel(loan.repayment_type, isHebrew)}
+                            {loan.term_months != null
+                              ? isHebrew
+                                ? ` · ${loan.term_months} חודשים`
+                                : ` · ${loan.term_months} months`
+                              : ""}
+                          </div>
+                        ) : loan.term_months != null ? (
+                          <div className="text-xs text-slate-500">
+                            {isHebrew ? `${loan.term_months} חודשים` : `${loan.term_months} months`}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
                         <div>{loan.repayment_day_of_month != null ? `${loan.repayment_day_of_month} (monthly)` : "—"}</div>
@@ -200,6 +263,28 @@ export default async function LoansPage({ searchParams }: PageProps) {
                         <span className={loan.is_active ? "text-emerald-400" : "text-slate-500"}>
                           {loan.is_active ? "Active" : "Historic"}
                         </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-400">
+                        {loan.document_storage_key ? (
+                          <div className="space-y-1">
+                            <div>
+                              {loan.document_date
+                                ? formatHouseholdDate(loan.document_date, dateDisplayFormat)
+                                : isHebrew
+                                  ? "ללא תאריך"
+                                  : "No date"}
+                            </div>
+                            <div className="max-w-[12rem] truncate text-xs text-slate-500">
+                              {maskSensitiveText(obfuscate, loan.document_file_name) || "—"}
+                            </div>
+                            <ProxiedFileOpenDownloadLinks
+                              downloadApiPath={`/api/loans/${loan.id}/download`}
+                              downloadFileName={loan.document_file_name ?? undefined}
+                            />
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <Link

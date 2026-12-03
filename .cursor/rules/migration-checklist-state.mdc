@@ -1,11 +1,12 @@
 ---
-description: Prevent migration checklist state from being updated without explicit user confirmation
+description: Do not run migration scripts or mark them run; the user runs them and updates the checklist
 alwaysApply: true
 ---
 
 # Migration Checklist State Safety
 
-- Treat migration execution state as user-owned operational metadata.
+- Treat migration execution as user-owned. The user runs each script, then marks it run.
+- Do not execute migration SQL, including through `psql`, Prisma, or a one-off script. Do not connect to the database to apply a migration.
 - Do not mark any migration in `prisma/migrations/000_INDEX.md` as run (`[x]`) unless the user explicitly asks to do so.
 - When adding a new migration script:
   - You may add the script file.
