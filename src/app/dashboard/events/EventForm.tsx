@@ -12,7 +12,7 @@ import {
   type FinancialEntityKind,
   type FinancialEntityOption,
   type FinancialEventKind,
-} from "@/lib/financial-events";
+} from "@/lib/financial-event-catalog";
 
 const CURRENCY_CHOICES = ["ILS", "USD", "EUR", "GBP"] as const;
 
