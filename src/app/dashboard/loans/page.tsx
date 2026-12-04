@@ -19,13 +19,67 @@ import { LoanForm } from "./LoanForm";
 
 export const dynamic = "force-dynamic";
 
+const SORT_COLUMNS = [
+  "institution",
+  "loan_number",
+  "loan_date",
+  "amount",
+  "balance",
+  "interest",
+  "monthly",
+  "repayment_day",
+  "maturity",
+  "total_repay",
+  "purpose",
+  "status",
+  "document",
+] as const;
+
+type SortColumn = (typeof SORT_COLUMNS)[number];
+type SortDir = "asc" | "desc";
+
 type PageProps = {
   searchParams?: Promise<{
     created?: string;
     error?: string;
     modal?: string;
+    sort?: string;
+    dir?: string;
   }>;
 };
+
+function loansHref(params: {
+  sort?: string | null;
+  dir?: SortDir | null;
+  modal?: string | null;
+  created?: string | null;
+  error?: string | null;
+}) {
+  const search = new URLSearchParams();
+  if (params.sort) search.set("sort", params.sort);
+  if (params.dir && params.sort) search.set("dir", params.dir);
+  if (params.modal) search.set("modal", params.modal);
+  if (params.created) search.set("created", params.created);
+  if (params.error) search.set("error", params.error);
+  const query = search.toString();
+  return query ? `/dashboard/loans?${query}` : "/dashboard/loans";
+}
+
+function nextSortHref(column: SortColumn, currentSort: SortColumn | undefined, currentDir: SortDir) {
+  const nextDir: SortDir = currentSort === column && currentDir === "asc" ? "desc" : "asc";
+  return loansHref({ sort: column, dir: nextDir });
+}
+
+function compareSortValues(left: string | number | null, right: string | number | null, dir: SortDir) {
+  if (left == null && right == null) return 0;
+  if (left == null) return 1;
+  if (right == null) return -1;
+  const base =
+    typeof left === "number" && typeof right === "number"
+      ? left - right
+      : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" });
+  return dir === "asc" ? base : -base;
+}
 
 function decimalToNumber(value: unknown): number | null {
   if (value == null) return null;
@@ -51,16 +105,6 @@ function formatPercent(value: unknown, digits = 2) {
       : Number(value);
   if (Number.isNaN(n)) return null;
   return `${n.toLocaleString("en-IL", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
-}
-
-function repaymentTypeLabel(
-  value: "regular" | "interest_only" | "balloon" | null,
-  isHebrew: boolean,
-) {
-  if (value === "regular") return isHebrew ? "החזר חודשי רגיל" : "Regular monthly";
-  if (value === "interest_only") return isHebrew ? "ריבית בלבד" : "Interest only";
-  if (value === "balloon") return isHebrew ? "גישור (בלון)" : "Balloon";
-  return null;
 }
 
 function formatLoanInterestRate(loan: {
@@ -134,6 +178,9 @@ export default async function LoansPage({ searchParams }: PageProps) {
   const isHebrew = uiLanguage === "he";
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const modalMode = resolvedSearchParams?.modal === "new" ? "new" : null;
+  const rawSort = resolvedSearchParams?.sort?.trim();
+  const sortKey = SORT_COLUMNS.includes(rawSort as SortColumn) ? (rawSort as SortColumn) : undefined;
+  const sortDir: SortDir = resolvedSearchParams?.dir === "desc" ? "desc" : "asc";
 
   const rows = await prisma.loans.findMany({
     where: { household_id: householdId },
@@ -144,6 +191,48 @@ export default async function LoansPage({ searchParams }: PageProps) {
   });
   const today = new Date();
   const loanRows = rows.map((loan) => ({ loan, balance: balanceForLoan(loan, today) }));
+  if (sortKey) {
+    loanRows.sort((left, right) => {
+      const value = (row: (typeof loanRows)[number]): string | number | null => {
+        const loan = row.loan;
+        switch (sortKey) {
+          case "institution":
+            return loan.institution_name.trim() || null;
+          case "loan_number":
+            return loan.loan_number?.trim() || null;
+          case "loan_date":
+            return loan.loan_date.getTime();
+          case "amount":
+            return decimalToNumber(loan.loan_amount);
+          case "balance":
+            return row.balance?.amount ?? null;
+          case "interest": {
+            const label = formatLoanInterestRate(loan);
+            return label === "—" ? null : label;
+          }
+          case "monthly":
+            return decimalToNumber(loan.monthly_repayment_amount);
+          case "repayment_day":
+            return loan.repayment_day_of_month;
+          case "maturity":
+            return loan.maturity_date?.getTime() ?? null;
+          case "total_repay":
+            return decimalToNumber(loan.total_repayment_amount);
+          case "purpose":
+            return loan.purpose?.trim() || null;
+          case "status":
+            return loan.is_active ? "Active" : "Historic";
+          case "document":
+            return loan.document_storage_key
+              ? `${loan.document_date?.toISOString() ?? ""} ${loan.document_file_name ?? ""}`.trim() || null
+              : null;
+        }
+      };
+      return compareSortValues(value(left), value(right), sortDir);
+    });
+  }
+  const sortHeaderClass =
+    "inline-flex items-center gap-1 rounded px-1 py-0.5 text-left font-medium text-slate-300 hover:bg-slate-700/80 hover:text-slate-100";
   const balanceTotals = new Map<string, number>();
   let loansWithoutBalance = 0;
   for (const { loan, balance } of loanRows) {
@@ -227,7 +316,7 @@ export default async function LoansPage({ searchParams }: PageProps) {
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "ההלוואות שלך" : "Your loans"}</h2>
             <DashboardAddButton
-              basePath="/dashboard/loans"
+              href={loansHref({ sort: sortKey ?? null, dir: sortKey ? sortDir : null, modal: "new" })}
               label={isHebrew ? "הוספת הלוואה" : "Add loan"}
             />
           </div>
@@ -240,23 +329,36 @@ export default async function LoansPage({ searchParams }: PageProps) {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-700 bg-slate-800/80">
-                    <th className="px-4 py-3 font-medium text-slate-300">Institution</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">Loan #</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">Loan date</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "סכום" : "Amount"}</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "יתרה" : "Balance"}</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">Interest</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">Monthly</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">
-                      {isHebrew ? "יום בחודש" : "Day of month"}
-                    </th>
-                    <th className="px-4 py-3 font-medium text-slate-300">
-                      {isHebrew ? "תאריך פירעון" : "Maturity date"}
-                    </th>
-                    <th className="px-4 py-3 font-medium text-slate-300">Total repay</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">Purpose</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "סטטוס" : "Status"}</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "מסמך" : "Document"}</th>
+                    {(
+                      [
+                        ["institution", "Institution"],
+                        ["loan_number", "Loan #"],
+                        ["loan_date", "Loan date"],
+                        ["amount", isHebrew ? "סכום" : "Amount"],
+                        ["balance", isHebrew ? "יתרה" : "Balance"],
+                        ["interest", "Interest"],
+                        ["monthly", "Monthly"],
+                        ["repayment_day", isHebrew ? "יום בחודש" : "Day of month"],
+                        ["maturity", isHebrew ? "תאריך פירעון" : "Maturity date"],
+                        ["total_repay", "Total repay"],
+                        ["purpose", "Purpose"],
+                        ["status", isHebrew ? "סטטוס" : "Status"],
+                        ["document", isHebrew ? "מסמך" : "Document"],
+                      ] as const
+                    ).map(([column, label]) => (
+                      <th
+                        key={column}
+                        className="px-4 py-3"
+                        aria-sort={
+                          sortKey === column ? (sortDir === "asc" ? "ascending" : "descending") : undefined
+                        }
+                      >
+                        <Link href={nextSortHref(column, sortKey, sortDir)} className={sortHeaderClass}>
+                          {label}
+                          {sortKey === column ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                        </Link>
+                      </th>
+                    ))}
                     <th className="px-4 py-3 font-medium text-slate-300">Actions</th>
                   </tr>
                 </thead>
@@ -322,24 +424,12 @@ export default async function LoansPage({ searchParams }: PageProps) {
                         {maskSensitiveAmount(obfuscate, formatLoanInterestRate(loan))}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
-                        {maskSensitiveAmount(
-                          obfuscate,
-                          `${formatMoney(loan.monthly_repayment_amount)} ${loan.currency}`,
-                        )}
-                        {repaymentTypeLabel(loan.repayment_type, isHebrew) ? (
-                          <div className="text-xs text-slate-500">
-                            {repaymentTypeLabel(loan.repayment_type, isHebrew)}
-                            {loan.term_months != null
-                              ? isHebrew
-                                ? ` · ${loan.term_months} חודשים`
-                                : ` · ${loan.term_months} months`
-                              : ""}
-                          </div>
-                        ) : loan.term_months != null ? (
-                          <div className="text-xs text-slate-500">
-                            {isHebrew ? `${loan.term_months} חודשים` : `${loan.term_months} months`}
-                          </div>
-                        ) : null}
+                        {loan.monthly_repayment_amount == null
+                          ? "—"
+                          : maskSensitiveAmount(
+                              obfuscate,
+                              `${formatMoney(loan.monthly_repayment_amount)} ${loan.currency}`,
+                            )}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
                         {loan.repayment_day_of_month != null ? loan.repayment_day_of_month : "—"}
@@ -401,7 +491,7 @@ export default async function LoansPage({ searchParams }: PageProps) {
         {modalMode === "new" ? (
           <DashboardModal
             title={isHebrew ? "הוספת הלוואה" : "Add loan"}
-            closeHref="/dashboard/loans"
+            closeHref={loansHref({ sort: sortKey ?? null, dir: sortKey ? sortDir : null })}
             closeLabel={isHebrew ? "סגירה" : "Close"}
           >
             <LoanForm action={createLoan} uiLanguage={uiLanguage} />
