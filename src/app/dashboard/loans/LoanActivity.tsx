@@ -198,8 +198,11 @@ export function LoanActivitySections({
                       <td className="px-3 py-2 text-slate-300">{maskSensitiveAmount(obfuscate, money(row.balance_amount, currency))}</td>
                       <td className="px-3 py-2 text-slate-400">{maskSensitiveText(obfuscate, row.note) || "—"}</td>
                       <td className="px-3 py-2">
-                        <div className="flex items-center gap-3">
-                          <Link href={`${loanHref}?editBalance=${row.id}`} className="text-xs text-sky-400 hover:text-sky-300">
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <Link
+                            href={`${loanHref}?editBalance=${row.id}`}
+                            className="rounded-md border border-sky-500/60 px-2 py-1 text-xs font-medium text-sky-300 hover:bg-sky-500/10"
+                          >
                             {isHebrew ? "עריכה" : "Edit"}
                           </Link>
                           <ConfirmDeleteForm
@@ -347,8 +350,11 @@ export function LoanActivitySections({
                       <td className="px-3 py-2 text-slate-400">{kindLabel}</td>
                       <td className="px-3 py-2 text-slate-400">{maskSensitiveText(obfuscate, row.note) || "—"}</td>
                       <td className="px-3 py-2">
-                        <div className="flex items-center gap-3">
-                          <Link href={`${loanHref}?editRepayment=${row.id}`} className="text-xs text-sky-400 hover:text-sky-300">
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <Link
+                            href={`${loanHref}?editRepayment=${row.id}`}
+                            className="rounded-md border border-sky-500/60 px-2 py-1 text-xs font-medium text-sky-300 hover:bg-sky-500/10"
+                          >
                             {isHebrew ? "עריכה" : "Edit"}
                           </Link>
                           <ConfirmDeleteForm

@@ -7,6 +7,7 @@ import {
   getCurrentUiLanguage,
 } from "@/lib/auth";
 import { formatHouseholdDate } from "@/lib/household-date-format";
+import { loanListBalance, type LoanRepaymentType } from "@/lib/loan-balance";
 import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -26,17 +27,18 @@ type PageProps = {
   }>;
 };
 
-function formatMoney(value: unknown) {
-  if (value == null) return "—";
+function decimalToNumber(value: unknown): number | null {
+  if (value == null) return null;
   const n =
-    typeof value === "object" &&
-    value !== null &&
-    "toNumber" in value
+    typeof value === "object" && value !== null && "toNumber" in value
       ? (value as { toNumber(): number }).toNumber()
       : Number(value);
-  return Number.isNaN(n)
-    ? "—"
-    : n.toLocaleString("en-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return Number.isFinite(n) ? n : null;
+}
+
+function formatMoney(value: unknown) {
+  const n = decimalToNumber(value);
+  return n == null ? "—" : n.toLocaleString("en-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatPercent(value: unknown, digits = 2) {
@@ -157,6 +159,7 @@ export default async function LoansPage({ searchParams }: PageProps) {
                     <th className="px-4 py-3 font-medium text-slate-300">Loan #</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Loan date</th>
                     <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "סכום" : "Amount"}</th>
+                    <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "יתרה" : "Balance"}</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Interest</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Monthly</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Day / Maturity</th>
@@ -206,17 +209,50 @@ export default async function LoansPage({ searchParams }: PageProps) {
                           obfuscate,
                           `${formatMoney(loan.loan_amount)} ${loan.currency}`,
                         )}
-                        {loan.balance_updates[0] ? (
-                          <div className="text-xs text-slate-500">
-                            {isHebrew ? "יתרה" : "Balance"}{" "}
-                            {formatHouseholdDate(loan.balance_updates[0].as_of_date, dateDisplayFormat)}
-                            :{" "}
-                            {maskSensitiveAmount(
-                              obfuscate,
-                              `${formatMoney(loan.balance_updates[0].balance_amount)} ${loan.currency}`,
-                            )}
-                          </div>
-                        ) : null}
+                      </td>
+                      <td className="px-4 py-3 text-slate-400">
+                        {(() => {
+                          const recorded = loan.balance_updates[0];
+                          const balance = loanListBalance(
+                            {
+                              loanAmount: decimalToNumber(loan.loan_amount) ?? 0,
+                              loanDate: loan.loan_date,
+                              monthlyRepayment: decimalToNumber(loan.monthly_repayment_amount),
+                              repaymentDay: loan.repayment_day_of_month,
+                              termMonths: loan.term_months,
+                              maturityDate: loan.maturity_date,
+                              interestRatePercent: decimalToNumber(loan.interest_rate_percent),
+                              linkedIndex: loan.interest_rate_linked_index,
+                              repaymentType: (loan.repayment_type ?? null) as LoanRepaymentType,
+                              recorded: recorded
+                                ? {
+                                    amount: decimalToNumber(recorded.balance_amount) ?? 0,
+                                    asOf: recorded.as_of_date,
+                                  }
+                                : null,
+                            },
+                            new Date(),
+                          );
+                          if (!balance) return "—";
+                          return (
+                            <div>
+                              <div>
+                                {maskSensitiveAmount(
+                                  obfuscate,
+                                  `${formatMoney(balance.amount)} ${loan.currency}`,
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                {formatHouseholdDate(balance.asOf, dateDisplayFormat)}
+                                {balance.calculated
+                                  ? isHebrew
+                                    ? " · מחושב"
+                                    : " · Calculated"
+                                  : ""}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
                         {maskSensitiveAmount(obfuscate, formatLoanInterestRate(loan))}
