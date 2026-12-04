@@ -247,7 +247,12 @@ export default async function LoansPage({ searchParams }: PageProps) {
                     <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "יתרה" : "Balance"}</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Interest</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Monthly</th>
-                    <th className="px-4 py-3 font-medium text-slate-300">Day / Maturity</th>
+                    <th className="px-4 py-3 font-medium text-slate-300">
+                      {isHebrew ? "יום בחודש" : "Day of month"}
+                    </th>
+                    <th className="px-4 py-3 font-medium text-slate-300">
+                      {isHebrew ? "תאריך פירעון" : "Maturity date"}
+                    </th>
                     <th className="px-4 py-3 font-medium text-slate-300">Total repay</th>
                     <th className="px-4 py-3 font-medium text-slate-300">Purpose</th>
                     <th className="px-4 py-3 font-medium text-slate-300">{isHebrew ? "סטטוס" : "Status"}</th>
@@ -337,13 +342,10 @@ export default async function LoansPage({ searchParams }: PageProps) {
                         ) : null}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
-                        <div>{loan.repayment_day_of_month != null ? `${loan.repayment_day_of_month} (monthly)` : "—"}</div>
-                        <div className="text-xs text-slate-500">
-                          Maturity:{" "}
-                          {loan.maturity_date
-                            ? formatHouseholdDate(loan.maturity_date, dateDisplayFormat)
-                            : "—"}
-                        </div>
+                        {loan.repayment_day_of_month != null ? loan.repayment_day_of_month : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-slate-400">
+                        {loan.maturity_date ? formatHouseholdDate(loan.maturity_date, dateDisplayFormat) : "—"}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
                         {maskSensitiveAmount(
