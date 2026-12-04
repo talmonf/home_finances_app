@@ -17,6 +17,8 @@ type PageProps = {
     error?: string;
     updated?: string;
     activity?: string;
+    editBalance?: string;
+    editRepayment?: string;
   }>;
 };
 
@@ -41,7 +43,10 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
     where: { id, household_id: householdId },
     include: {
       balance_updates: { orderBy: { as_of_date: "desc" } },
-      repayments: { orderBy: { paid_on: "desc" } },
+      repayments: {
+        orderBy: { paid_on: "desc" },
+        include: { financial_event: { select: { event_kind: true } } },
+      },
     },
   });
 
@@ -129,6 +134,8 @@ export default async function EditLoanPage({ params, searchParams }: PageProps) 
           dateDisplayFormat={dateDisplayFormat}
           obfuscate={obfuscate}
           isHebrew={isHebrew}
+          editingBalanceId={resolvedSearchParams?.editBalance}
+          editingRepaymentId={resolvedSearchParams?.editRepayment}
         />
 
         <LoanDocumentPanel

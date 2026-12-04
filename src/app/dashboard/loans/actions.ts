@@ -1,6 +1,8 @@
 "use server";
 
 import { prisma, requireHouseholdMember, getCurrentHouseholdId } from "@/lib/auth";
+import { parseDecimalInput, parseMoneyInput } from "@/lib/amount-input";
+import { isLoanRepaymentEventKind, type LoanRepaymentEventKind } from "@/lib/loan-repayment-events";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -16,25 +18,28 @@ function parseDateOnlyLocalNoon(raw: string): Date | null {
 
 function parseRequiredDecimal(raw: string | null): { ok: true; value: string } | { ok: false; error: string } {
   const t = raw?.trim() ?? "";
-  if (!t) return { ok: false, error: "Loan amount required" };
-  const n = Number(t.replace(",", "."));
-  if (!Number.isFinite(n) || n < 0) return { ok: false, error: "Invalid loan amount" };
+  if (!t) return { ok: false, error: "Loan amount is required" };
+  const n = parseMoneyInput(t);
+  if (n == null) return { ok: false, error: "Loan amount must be a number, such as 148,115.18" };
   return { ok: true, value: n.toFixed(2) };
 }
 
-function parseNullableDecimal(raw: string | null): { ok: true; value: string | null } | { ok: false; error: string } {
+function parseNullableDecimal(
+  raw: string | null,
+  label: string,
+): { ok: true; value: string | null } | { ok: false; error: string } {
   const t = raw?.trim() ?? "";
   if (!t) return { ok: true, value: null };
-  const n = Number(t.replace(",", "."));
-  if (!Number.isFinite(n) || n < 0) return { ok: false, error: "Invalid amount" };
+  const n = parseMoneyInput(t);
+  if (n == null) return { ok: false, error: `${label} must be a number, such as 148,115.18` };
   return { ok: true, value: n.toFixed(2) };
 }
 
 function parseNullablePercent(raw: string | null): { ok: true; value: string | null } | { ok: false; error: string } {
   const t = raw?.trim() ?? "";
   if (!t) return { ok: true, value: null };
-  const n = Number(t.replace(",", "."));
-  if (!Number.isFinite(n) || n < 0 || n > 100) {
+  const n = parseDecimalInput(t);
+  if (n == null || n < 0 || n > 100) {
     return { ok: false, error: "Interest rate must be between 0 and 100" };
   }
   return { ok: true, value: n.toFixed(4) };
@@ -43,8 +48,8 @@ function parseNullablePercent(raw: string | null): { ok: true; value: string | n
 function parseNullableSignedPercent(raw: string | null): { ok: true; value: string | null } | { ok: false; error: string } {
   const t = raw?.trim() ?? "";
   if (!t) return { ok: true, value: null };
-  const n = Number(t.replace(",", "."));
-  if (!Number.isFinite(n) || n < -100 || n > 100) {
+  const n = parseDecimalInput(t, { allowNegative: true });
+  if (n == null || n < -100 || n > 100) {
     return { ok: false, error: "Interest delta must be between -100 and 100" };
   }
   return { ok: true, value: n.toFixed(4) };
@@ -82,9 +87,12 @@ function parseRepaymentType(
 function parseTermMonths(raw: string | null): { ok: true; value: number | null } | { ok: false; error: string } {
   const trimmed = raw?.trim() ?? "";
   if (!trimmed) return { ok: true, value: null };
+  if (!/^\d+$/.test(trimmed)) {
+    return { ok: false, error: "Term must be a whole number from 1 to 600" };
+  }
   const n = Number(trimmed);
   if (!Number.isInteger(n) || n < 1 || n > 600) {
-    return { ok: false, error: "Term must be between 1 and 600 months" };
+    return { ok: false, error: "Term must be a whole number from 1 to 600" };
   }
   return { ok: true, value: n };
 }
@@ -137,9 +145,12 @@ function parseLoanProfileFields(formData: FormData):
 function parseRepaymentDay(raw: string | null): { ok: true; value: number | null } | { ok: false; error: string } {
   const t = raw?.trim() ?? "";
   if (!t) return { ok: true, value: null };
-  const n = parseInt(t, 10);
-  if (!Number.isFinite(n) || n < 1 || n > 31) {
-    return { ok: false, error: "Repayment day must be between 1 and 31" };
+  if (!/^\d+$/.test(t)) {
+    return { ok: false, error: "Repayment day must be a whole number from 1 to 31" };
+  }
+  const n = Number(t);
+  if (!Number.isInteger(n) || n < 1 || n > 31) {
+    return { ok: false, error: "Repayment day must be a whole number from 1 to 31" };
   }
   return { ok: true, value: n };
 }
@@ -185,12 +196,18 @@ export async function createLoan(formData: FormData) {
     redirect(`/dashboard/loans?error=${encodeURIComponent(loanAmountParsed.error)}`);
   }
 
-  const monthlyParsed = parseNullableDecimal(formData.get("monthly_repayment_amount") as string | null);
+  const monthlyParsed = parseNullableDecimal(
+    formData.get("monthly_repayment_amount") as string | null,
+    "Monthly repayment amount",
+  );
   if (!monthlyParsed.ok) {
     redirect(`/dashboard/loans?error=${encodeURIComponent(monthlyParsed.error)}`);
   }
 
-  const totalParsed = parseNullableDecimal(formData.get("total_repayment_amount") as string | null);
+  const totalParsed = parseNullableDecimal(
+    formData.get("total_repayment_amount") as string | null,
+    "Total repayment amount",
+  );
   if (!totalParsed.ok) {
     redirect(`/dashboard/loans?error=${encodeURIComponent(totalParsed.error)}`);
   }
@@ -330,12 +347,18 @@ export async function updateLoan(formData: FormData) {
     redirect(`/dashboard/loans/${id}?error=${encodeURIComponent(loanAmountParsed.error)}`);
   }
 
-  const monthlyParsed = parseNullableDecimal(formData.get("monthly_repayment_amount") as string | null);
+  const monthlyParsed = parseNullableDecimal(
+    formData.get("monthly_repayment_amount") as string | null,
+    "Monthly repayment amount",
+  );
   if (!monthlyParsed.ok) {
     redirect(`/dashboard/loans/${id}?error=${encodeURIComponent(monthlyParsed.error)}`);
   }
 
-  const totalParsed = parseNullableDecimal(formData.get("total_repayment_amount") as string | null);
+  const totalParsed = parseNullableDecimal(
+    formData.get("total_repayment_amount") as string | null,
+    "Total repayment amount",
+  );
   if (!totalParsed.ok) {
     redirect(`/dashboard/loans/${id}?error=${encodeURIComponent(totalParsed.error)}`);
   }
@@ -427,17 +450,28 @@ function parseActivityNote(raw: string | null): { ok: true; value: string | null
 
 function parseActivityAmount(raw: string | null, label: string): { ok: true; value: string } | { ok: false; error: string } {
   const trimmed = raw?.trim() ?? "";
-  if (!trimmed) return { ok: false, error: `${label} required` };
-  const n = Number(trimmed.replace(",", "."));
-  if (!Number.isFinite(n) || n < 0) return { ok: false, error: `Invalid ${label.toLowerCase()}` };
+  if (!trimmed) return { ok: false, error: `${label} is required` };
+  const n = parseMoneyInput(trimmed);
+  if (n == null) return { ok: false, error: `${label} must be a number, such as 80,716.00` };
   return { ok: true, value: n.toFixed(2) };
 }
 
 async function loanInHousehold(householdId: string, loanId: string) {
   return prisma.loans.findFirst({
     where: { id: loanId, household_id: householdId },
-    select: { id: true },
+    select: { id: true, currency: true },
   });
+}
+
+function revalidateLoanActivity(loanId: string) {
+  revalidatePath("/dashboard/loans");
+  revalidatePath(`/dashboard/loans/${loanId}`);
+  revalidatePath("/dashboard/events");
+}
+
+function parseRepaymentEventKind(raw: string | null): LoanRepaymentEventKind {
+  const value = raw?.trim() ?? "";
+  return isLoanRepaymentEventKind(value) ? value : "loan_repaid_partial";
 }
 
 export async function addLoanBalanceUpdate(formData: FormData) {
@@ -470,8 +504,34 @@ export async function addLoanBalanceUpdate(formData: FormData) {
     },
   });
 
-  revalidatePath("/dashboard/loans");
-  revalidatePath(`/dashboard/loans/${loanId}`);
+  revalidateLoanActivity(loanId);
+  redirect(`/dashboard/loans/${loanId}?activity=balance`);
+}
+
+export async function updateLoanBalanceUpdate(formData: FormData) {
+  await requireHouseholdMember();
+  const householdId = await getCurrentHouseholdId();
+  const loanId = (formData.get("loan_id") as string | null)?.trim() || "";
+  const id = (formData.get("id") as string | null)?.trim() || "";
+  if (!householdId || !loanId || !id) redirect("/dashboard/loans?error=No+household");
+
+  const dateRaw = (formData.get("as_of_date") as string | null)?.trim() || "";
+  if (!dateRaw) redirect(`/dashboard/loans/${loanId}?editBalance=${id}&error=Balance+date+required`);
+  const asOfDate = parseDateOnlyLocalNoon(dateRaw);
+  if (!asOfDate) redirect(`/dashboard/loans/${loanId}?editBalance=${id}&error=Invalid+balance+date`);
+
+  const amount = parseActivityAmount(formData.get("balance_amount") as string | null, "Balance");
+  if (!amount.ok) redirect(`/dashboard/loans/${loanId}?editBalance=${id}&error=${encodeURIComponent(amount.error)}`);
+  const note = parseActivityNote(formData.get("note") as string | null);
+  if (!note.ok) redirect(`/dashboard/loans/${loanId}?editBalance=${id}&error=${encodeURIComponent(note.error)}`);
+
+  const updated = await prisma.loan_balance_updates.updateMany({
+    where: { id, loan_id: loanId, household_id: householdId },
+    data: { as_of_date: asOfDate, balance_amount: amount.value, note: note.value },
+  });
+  if (updated.count === 0) redirect(`/dashboard/loans/${loanId}?error=Not+found`);
+
+  revalidateLoanActivity(loanId);
   redirect(`/dashboard/loans/${loanId}?activity=balance`);
 }
 
@@ -507,20 +567,112 @@ export async function addLoanRepayment(formData: FormData) {
 
   const loan = await loanInHousehold(householdId, loanId);
   if (!loan) redirect(`/dashboard/loans/${loanId}?error=Not+found`);
+  const eventKind = parseRepaymentEventKind(formData.get("event_kind") as string | null);
 
-  await prisma.loan_repayments.create({
-    data: {
-      id: crypto.randomUUID(),
-      household_id: householdId,
-      loan_id: loanId,
-      paid_on: paidOn,
-      amount: amount.value,
-      note: note.value,
-    },
+  await prisma.$transaction(async (tx) => {
+    const event = await tx.financial_events.create({
+      data: {
+        household_id: householdId,
+        event_date: paidOn,
+        event_kind: eventKind,
+        entity_kind: "loan",
+        entity_id: loanId,
+        amount: amount.value,
+        currency: loan.currency,
+        notes: note.value,
+      },
+      select: { id: true },
+    });
+    await tx.loan_repayments.create({
+      data: {
+        id: crypto.randomUUID(),
+        household_id: householdId,
+        loan_id: loanId,
+        paid_on: paidOn,
+        amount: amount.value,
+        note: note.value,
+        financial_event_id: event.id,
+      },
+    });
   });
 
-  revalidatePath("/dashboard/loans");
-  revalidatePath(`/dashboard/loans/${loanId}`);
+  revalidateLoanActivity(loanId);
+  redirect(`/dashboard/loans/${loanId}?activity=repayment`);
+}
+
+export async function updateLoanRepayment(formData: FormData) {
+  await requireHouseholdMember();
+  const householdId = await getCurrentHouseholdId();
+  const loanId = (formData.get("loan_id") as string | null)?.trim() || "";
+  const id = (formData.get("id") as string | null)?.trim() || "";
+  if (!householdId || !loanId || !id) redirect("/dashboard/loans?error=No+household");
+
+  const dateRaw = (formData.get("paid_on") as string | null)?.trim() || "";
+  if (!dateRaw) redirect(`/dashboard/loans/${loanId}?editRepayment=${id}&error=Repayment+date+required`);
+  const paidOn = parseDateOnlyLocalNoon(dateRaw);
+  if (!paidOn) redirect(`/dashboard/loans/${loanId}?editRepayment=${id}&error=Invalid+repayment+date`);
+
+  const amount = parseActivityAmount(formData.get("amount") as string | null, "Amount");
+  if (!amount.ok) redirect(`/dashboard/loans/${loanId}?editRepayment=${id}&error=${encodeURIComponent(amount.error)}`);
+  if (Number(amount.value) <= 0) {
+    redirect(`/dashboard/loans/${loanId}?editRepayment=${id}&error=Repayment+amount+must+be+greater+than+zero`);
+  }
+  const note = parseActivityNote(formData.get("note") as string | null);
+  if (!note.ok) redirect(`/dashboard/loans/${loanId}?editRepayment=${id}&error=${encodeURIComponent(note.error)}`);
+
+  const loan = await loanInHousehold(householdId, loanId);
+  if (!loan) redirect(`/dashboard/loans/${loanId}?error=Not+found`);
+  const eventKind = parseRepaymentEventKind(formData.get("event_kind") as string | null);
+
+  const existing = await prisma.loan_repayments.findFirst({
+    where: { id, loan_id: loanId, household_id: householdId },
+    select: { id: true, financial_event_id: true },
+  });
+  if (!existing) redirect(`/dashboard/loans/${loanId}?error=Not+found`);
+
+  await prisma.$transaction(async (tx) => {
+    let eventId = existing.financial_event_id;
+    if (eventId) {
+      await tx.financial_events.update({
+        where: { id: eventId },
+        data: {
+          event_date: paidOn,
+          event_kind: eventKind,
+          entity_kind: "loan",
+          entity_id: loanId,
+          amount: amount.value,
+          currency: loan.currency,
+          notes: note.value,
+        },
+      });
+    } else {
+      const event = await tx.financial_events.create({
+        data: {
+          household_id: householdId,
+          event_date: paidOn,
+          event_kind: eventKind,
+          entity_kind: "loan",
+          entity_id: loanId,
+          amount: amount.value,
+          currency: loan.currency,
+          notes: note.value,
+        },
+        select: { id: true },
+      });
+      eventId = event.id;
+    }
+    await tx.loan_repayments.update({
+      where: { id: existing.id },
+      data: {
+        paid_on: paidOn,
+        amount: amount.value,
+        note: note.value,
+        financial_event_id: eventId,
+      },
+    });
+  });
+
+  revalidateLoanActivity(loanId);
   redirect(`/dashboard/loans/${loanId}?activity=repayment`);
 }
 
@@ -528,9 +680,15 @@ export async function deleteLoanRepayment(id: string, loanId: string) {
   await requireHouseholdMember();
   const householdId = await getCurrentHouseholdId();
   if (!householdId) return;
-  await prisma.loan_repayments.deleteMany({
+  const existing = await prisma.loan_repayments.findFirst({
     where: { id, loan_id: loanId, household_id: householdId },
+    select: { id: true, financial_event_id: true },
   });
-  revalidatePath("/dashboard/loans");
-  revalidatePath(`/dashboard/loans/${loanId}`);
+  if (!existing) return;
+  if (existing.financial_event_id) {
+    await prisma.financial_events.delete({ where: { id: existing.financial_event_id } });
+  } else {
+    await prisma.loan_repayments.delete({ where: { id: existing.id } });
+  }
+  revalidateLoanActivity(loanId);
 }

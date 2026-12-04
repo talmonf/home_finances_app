@@ -11,6 +11,7 @@ import {
   isFinancialEventKind,
   safeDashboardReturnPath,
 } from "@/lib/financial-events";
+import { syncLoanRepaymentFromEvent } from "@/lib/loan-repayment-events";
 
 function parseDateOnlyLocalNoon(raw: string): Date | null {
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -105,7 +106,7 @@ export async function createFinancialEvent(formData: FormData) {
   const fallback = `/dashboard/events?${preset.toString()}`;
   const input = await readEventInput(formData, householdId, fallback);
 
-  await prisma.financial_events.create({
+  const created = await prisma.financial_events.create({
     data: {
       household_id: householdId,
       event_date: input.eventDate,
@@ -118,6 +119,7 @@ export async function createFinancialEvent(formData: FormData) {
       notes: input.notes,
     },
   });
+  await syncLoanRepaymentFromEvent(created);
 
   revalidateEventPaths(input.entityKind, input.entityId, input.propertyId);
   redirect(input.returnTo ?? "/dashboard/events?created=1");
@@ -143,7 +145,7 @@ export async function updateFinancialEvent(formData: FormData) {
     : `/dashboard/events/${id}`;
   const input = await readEventInput(formData, householdId, fallback);
 
-  await prisma.financial_events.update({
+  const updated = await prisma.financial_events.update({
     where: { id },
     data: {
       event_date: input.eventDate,
@@ -156,6 +158,7 @@ export async function updateFinancialEvent(formData: FormData) {
       notes: input.notes,
     },
   });
+  await syncLoanRepaymentFromEvent(updated);
 
   if (isFinancialEntityKind(existing.entity_kind)) {
     const previous = await financialEntityExists(householdId, existing.entity_kind, existing.entity_id);

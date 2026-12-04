@@ -192,17 +192,19 @@ model loan_balance_updates {
 }
 
 model loan_repayments {
-  id           String   @id @default(uuid())
-  household_id String
-  loan_id      String
-  paid_on      DateTime
-  amount       Decimal  @db.Decimal(15, 2)
-  note         String?
-  created_at   DateTime @default(now())
-  updated_at   DateTime @updatedAt
+  id                 String   @id @default(uuid())
+  household_id       String
+  loan_id            String
+  paid_on            DateTime
+  amount             Decimal  @db.Decimal(15, 2)
+  note               String?
+  financial_event_id String?  @unique
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
 
-  household households @relation(fields: [household_id], references: [id], onDelete: Cascade)
-  loan      loans      @relation(fields: [loan_id], references: [id], onDelete: Cascade)
+  household       households        @relation(fields: [household_id], references: [id], onDelete: Cascade)
+  loan            loans             @relation(fields: [loan_id], references: [id], onDelete: Cascade)
+  financial_event financial_events? @relation(fields: [financial_event_id], references: [id], onDelete: Cascade)
 
   @@index([loan_id, paid_on])
 }
@@ -222,7 +224,8 @@ model financial_events {
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
-  household households @relation(fields: [household_id], references: [id], onDelete: Cascade)
+  household      households       @relation(fields: [household_id], references: [id], onDelete: Cascade)
+  loan_repayment loan_repayments?
 
   @@index([household_id, event_date])
   @@index([household_id, entity_kind, entity_id])

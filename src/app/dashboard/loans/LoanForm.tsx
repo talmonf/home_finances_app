@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 import { HouseholdDateField } from "@/components/household-date-field";
 import { useObfuscateSensitive } from "@/components/household-preferences-context";
 import { SensitiveTextarea, SensitiveTextInput } from "@/components/sensitive-fields";
+import { validateLoanForm, type LoanFieldErrors } from "@/lib/loan-form-validation";
 
 type LoanFormInitialValues = {
   loan_date?: string | null;
@@ -48,10 +49,51 @@ export function LoanForm({
   const [interestRateMode, setInterestRateMode] = useState<"none" | "fixed" | "indexed">(
     initial?.interest_rate_mode ?? "none",
   );
+  const [errors, setErrors] = useState<LoanFieldErrors>({});
+  const [saving, setSaving] = useState(false);
+  const errorNames = Object.keys(errors);
+
+  function fieldMessage(name: string) {
+    const message = errors[name];
+    if (!message) return null;
+    return (
+      <p id={`${name}-error`} className="mt-1 text-xs text-rose-300" role="alert">
+        {message}
+      </p>
+    );
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    const found = validateLoanForm(new FormData(event.currentTarget));
+    if (event.defaultPrevented || Object.keys(found).length > 0) {
+      event.preventDefault();
+      setErrors(found);
+      setSaving(false);
+      const first = Object.keys(found)[0];
+      if (first) document.getElementById(first)?.focus();
+      return;
+    }
+    setErrors({});
+    setSaving(true);
+  }
+
+  function onChange(event: FormEvent<HTMLFormElement>) {
+    const name = (event.target as HTMLInputElement).name;
+    if (!name || !errors[name]) return;
+    setErrors((current) => {
+      if (!current[name]) return current;
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+  }
 
   return (
     <form
       action={action}
+      data-skip-global-submit-feedback=""
+      onSubmit={onSubmit}
+      onChange={onChange}
       className="grid gap-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4 lg:grid-cols-2"
     >
       {loanId ? <input type="hidden" name="id" value={loanId} /> : null}
@@ -67,6 +109,7 @@ export function LoanForm({
           defaultIsoYmd={initial?.loan_date ?? ""}
           className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
         />
+        {fieldMessage("loan_date")}
       </div>
 
       <div>
@@ -81,7 +124,10 @@ export function LoanForm({
           required
           value={initial?.institution_name ?? ""}
           className={fieldClass}
+          aria-invalid={Boolean(errors.institution_name)}
+          aria-describedby={errors.institution_name ? "institution_name-error" : undefined}
         />
+        {fieldMessage("institution_name")}
       </div>
 
       <div>
@@ -95,7 +141,10 @@ export function LoanForm({
           type="text"
           value={initial?.loan_number ?? ""}
           className={fieldClass}
+          aria-invalid={Boolean(errors.loan_number)}
+          aria-describedby={errors.loan_number ? "loan_number-error" : undefined}
         />
+        {fieldMessage("loan_number")}
       </div>
 
       <div className="lg:col-span-2">
@@ -111,7 +160,10 @@ export function LoanForm({
           value={initial?.loan_page_url ?? ""}
           className={fieldClass}
           placeholder="https://"
+          aria-invalid={Boolean(errors.loan_page_url)}
+          aria-describedby={errors.loan_page_url ? "loan_page_url-error" : undefined}
         />
+        {fieldMessage("loan_page_url")}
         {initial?.loan_page_url && !obfuscate ? (
           <a
             href={initial.loan_page_url}
@@ -137,12 +189,15 @@ export function LoanForm({
           name="repayment_type"
           defaultValue={initial?.repayment_type || ""}
           className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          aria-invalid={Boolean(errors.repayment_type)}
+          aria-describedby={errors.repayment_type ? "repayment_type-error" : undefined}
         >
           <option value="">{isHebrew ? "לא צוין" : "Not specified"}</option>
           <option value="regular">{isHebrew ? "החזר חודשי רגיל" : "Regular monthly"}</option>
           <option value="interest_only">{isHebrew ? "ריבית בלבד" : "Interest only"}</option>
           <option value="balloon">{isHebrew ? "גישור (בלון)" : "Balloon"}</option>
         </select>
+        {fieldMessage("repayment_type")}
         <p className="mt-1 text-xs text-slate-500">
           {isHebrew
             ? "ריבית בלבד: קרן בסוף התקופה. גישור: ללא תשלום עד הפירעון הסופי."
@@ -162,7 +217,10 @@ export function LoanForm({
           max={600}
           defaultValue={initial?.term_months ?? ""}
           className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          aria-invalid={Boolean(errors.term_months)}
+          aria-describedby={errors.term_months ? "term_months-error" : undefined}
         />
+        {fieldMessage("term_months")}
       </div>
 
       <div>
@@ -177,7 +235,10 @@ export function LoanForm({
           value={initial?.linked_product_name ?? ""}
           className={fieldClass}
           placeholder={isHebrew ? "למשל קרן השתלמות" : "For example, a savings fund"}
+          aria-invalid={Boolean(errors.linked_product_name)}
+          aria-describedby={errors.linked_product_name ? "linked_product_name-error" : undefined}
         />
+        {fieldMessage("linked_product_name")}
       </div>
 
       <div>
@@ -191,7 +252,10 @@ export function LoanForm({
           type="text"
           value={initial?.linked_product_number ?? ""}
           className={fieldClass}
+          aria-invalid={Boolean(errors.linked_product_number)}
+          aria-describedby={errors.linked_product_number ? "linked_product_number-error" : undefined}
         />
+        {fieldMessage("linked_product_number")}
       </div>
 
       <div>
@@ -202,13 +266,26 @@ export function LoanForm({
           id="interest_rate_mode"
           name="interest_rate_mode"
           value={interestRateMode}
-          onChange={(e) => setInterestRateMode(e.target.value as "none" | "fixed" | "indexed")}
+          onChange={(e) => {
+            setInterestRateMode(e.target.value as "none" | "fixed" | "indexed");
+            setErrors((current) => {
+              const next = { ...current };
+              delete next.interest_rate_mode;
+              delete next.interest_rate_percent;
+              delete next.interest_rate_linked_index;
+              delete next.interest_rate_index_delta_percent;
+              return next;
+            });
+          }}
           className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          aria-invalid={Boolean(errors.interest_rate_mode)}
+          aria-describedby={errors.interest_rate_mode ? "interest_rate_mode-error" : undefined}
         >
           <option value="none">Not specified</option>
           <option value="fixed">Fixed %</option>
           <option value="indexed">Linked to index + delta</option>
         </select>
+        {fieldMessage("interest_rate_mode")}
       </div>
 
       {interestRateMode === "fixed" && (
@@ -226,7 +303,10 @@ export function LoanForm({
             value={initial?.interest_rate_percent ?? ""}
             className={fieldClass}
             placeholder="4.50"
+            aria-invalid={Boolean(errors.interest_rate_percent)}
+            aria-describedby={errors.interest_rate_percent ? "interest_rate_percent-error" : undefined}
           />
+          {fieldMessage("interest_rate_percent")}
         </div>
       )}
 
@@ -245,7 +325,10 @@ export function LoanForm({
               value={initial?.interest_rate_linked_index ?? ""}
               className={fieldClass}
               placeholder="Prime"
+              aria-invalid={Boolean(errors.interest_rate_linked_index)}
+              aria-describedby={errors.interest_rate_linked_index ? "interest_rate_linked_index-error" : undefined}
             />
+            {fieldMessage("interest_rate_linked_index")}
           </div>
           <div>
             <label
@@ -264,7 +347,12 @@ export function LoanForm({
               value={initial?.interest_rate_index_delta_percent ?? ""}
               className={fieldClass}
               placeholder="-1.00"
+              aria-invalid={Boolean(errors.interest_rate_index_delta_percent)}
+              aria-describedby={
+                errors.interest_rate_index_delta_percent ? "interest_rate_index_delta_percent-error" : undefined
+              }
             />
+            {fieldMessage("interest_rate_index_delta_percent")}
           </div>
         </>
       )}
@@ -283,6 +371,7 @@ export function LoanForm({
           <option value="USD">USD</option>
           <option value="EUR">EUR</option>
         </select>
+        {fieldMessage("currency")}
       </div>
 
       <div>
@@ -299,7 +388,10 @@ export function LoanForm({
           value={initial?.loan_amount ?? ""}
           className={fieldClass}
           placeholder="0.00"
+          aria-invalid={Boolean(errors.loan_amount)}
+          aria-describedby={errors.loan_amount ? "loan_amount-error" : undefined}
         />
+        {fieldMessage("loan_amount")}
       </div>
 
       <div>
@@ -315,7 +407,10 @@ export function LoanForm({
           value={initial?.monthly_repayment_amount ?? ""}
           className={fieldClass}
           placeholder="0.00"
+          aria-invalid={Boolean(errors.monthly_repayment_amount)}
+          aria-describedby={errors.monthly_repayment_amount ? "monthly_repayment_amount-error" : undefined}
         />
+        {fieldMessage("monthly_repayment_amount")}
       </div>
 
       <div>
@@ -330,7 +425,10 @@ export function LoanForm({
           max={31}
           defaultValue={initial?.repayment_day_of_month ?? ""}
           className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          aria-invalid={Boolean(errors.repayment_day_of_month)}
+          aria-describedby={errors.repayment_day_of_month ? "repayment_day_of_month-error" : undefined}
         />
+        {fieldMessage("repayment_day_of_month")}
       </div>
 
       <div>
@@ -343,6 +441,7 @@ export function LoanForm({
           defaultIsoYmd={initial?.maturity_date ?? ""}
           className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
         />
+        {fieldMessage("maturity_date")}
       </div>
 
       <div>
@@ -357,8 +456,11 @@ export function LoanForm({
           inputMode="decimal"
           value={initial?.total_repayment_amount ?? ""}
           className={fieldClass}
-          placeholder="0.00"
+          placeholder="148,115.18"
+          aria-invalid={Boolean(errors.total_repayment_amount)}
+          aria-describedby={errors.total_repayment_amount ? "total_repayment_amount-error" : undefined}
         />
+        {fieldMessage("total_repayment_amount")}
       </div>
 
       <div className="lg:col-span-2">
@@ -372,7 +474,10 @@ export function LoanForm({
           rows={2}
           value={initial?.purpose ?? ""}
           className={fieldClass}
+          aria-invalid={Boolean(errors.purpose)}
+          aria-describedby={errors.purpose ? "purpose-error" : undefined}
         />
+        {fieldMessage("purpose")}
       </div>
 
       <div className="lg:col-span-2">
@@ -386,7 +491,10 @@ export function LoanForm({
           rows={3}
           value={initial?.notes ?? ""}
           className={fieldClass}
+          aria-invalid={Boolean(errors.notes)}
+          aria-describedby={errors.notes ? "notes-error" : undefined}
         />
+        {fieldMessage("notes")}
       </div>
 
       <div>
@@ -403,14 +511,32 @@ export function LoanForm({
           <option value="active">{isHebrew ? "פעיל" : "Active"}</option>
           <option value="historic">{isHebrew ? "היסטורי / סולק" : "Paid off / historic"}</option>
         </select>
+        {fieldMessage("status")}
       </div>
+
+      {errorNames.length > 0 ? (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-sm text-rose-200 lg:col-span-2" role="alert">
+          {isHebrew ? "יש לתקן את השדות המסומנים לפני השמירה." : "Fix the highlighted fields before saving. The form stays filled."}
+        </div>
+      ) : null}
 
       <div className="flex items-end lg:col-span-2">
         <button
           type="submit"
-          className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-sky-400"
+          disabled={saving}
+          className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-sky-400 disabled:opacity-60"
         >
-          {loanId ? (isHebrew ? "שמירת שינויים" : "Save changes") : isHebrew ? "הוספת הלוואה" : "Add loan"}
+          {saving
+            ? isHebrew
+              ? "שומר..."
+              : "Saving..."
+            : loanId
+              ? isHebrew
+                ? "שמירת שינויים"
+                : "Save changes"
+              : isHebrew
+                ? "הוספת הלוואה"
+                : "Add loan"}
         </button>
       </div>
     </form>
