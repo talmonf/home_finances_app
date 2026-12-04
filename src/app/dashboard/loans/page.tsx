@@ -7,7 +7,7 @@ import {
   getCurrentUiLanguage,
 } from "@/lib/auth";
 import { formatHouseholdDate } from "@/lib/household-date-format";
-import { loanListBalance, type LoanRepaymentType } from "@/lib/loan-balance";
+import { loanListBalance, type LoanBalanceResult, type LoanRepaymentType } from "@/lib/loan-balance";
 import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -85,6 +85,44 @@ function formatLoanInterestRate(loan: {
   return formatPercent(loan.interest_rate_percent) ?? "—";
 }
 
+function balanceForLoan(
+  loan: {
+    loan_amount: unknown;
+    loan_date: Date;
+    monthly_repayment_amount: unknown;
+    repayment_day_of_month: number | null;
+    term_months: number | null;
+    maturity_date: Date | null;
+    interest_rate_percent: unknown;
+    interest_rate_linked_index: string | null;
+    repayment_type: string | null;
+    balance_updates: { balance_amount: unknown; as_of_date: Date }[];
+  },
+  today: Date,
+): LoanBalanceResult | null {
+  const recorded = loan.balance_updates[0];
+  return loanListBalance(
+    {
+      loanAmount: decimalToNumber(loan.loan_amount) ?? 0,
+      loanDate: loan.loan_date,
+      monthlyRepayment: decimalToNumber(loan.monthly_repayment_amount),
+      repaymentDay: loan.repayment_day_of_month,
+      termMonths: loan.term_months,
+      maturityDate: loan.maturity_date,
+      interestRatePercent: decimalToNumber(loan.interest_rate_percent),
+      linkedIndex: loan.interest_rate_linked_index,
+      repaymentType: (loan.repayment_type ?? null) as LoanRepaymentType,
+      recorded: recorded
+        ? {
+            amount: decimalToNumber(recorded.balance_amount) ?? 0,
+            asOf: recorded.as_of_date,
+          }
+        : null,
+    },
+    today,
+  );
+}
+
 export default async function LoansPage({ searchParams }: PageProps) {
   await requireHouseholdMember();
   const householdId = await getCurrentHouseholdId();
@@ -104,6 +142,19 @@ export default async function LoansPage({ searchParams }: PageProps) {
       balance_updates: { orderBy: { as_of_date: "desc" }, take: 1 },
     },
   });
+  const today = new Date();
+  const loanRows = rows.map((loan) => ({ loan, balance: balanceForLoan(loan, today) }));
+  const balanceTotals = new Map<string, number>();
+  let loansWithoutBalance = 0;
+  for (const { loan, balance } of loanRows) {
+    if (!balance) {
+      loansWithoutBalance += 1;
+      continue;
+    }
+    const currency = loan.currency || "ILS";
+    balanceTotals.set(currency, (balanceTotals.get(currency) ?? 0) + balance.amount);
+  }
+  const balanceTotalEntries = [...balanceTotals.entries()];
 
   return (
     <div className="flex min-h-screen justify-center bg-slate-950 px-4 py-10">
@@ -138,6 +189,40 @@ export default async function LoansPage({ searchParams }: PageProps) {
           )}
         </header>
 
+        {balanceTotalEntries.length > 0 ? (
+          <div className="space-y-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {balanceTotalEntries.map(([currency, amount]) => (
+                <div key={currency} className="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
+                  <div className="text-xs text-slate-400">
+                    {balanceTotalEntries.length > 1
+                      ? isHebrew
+                        ? `סה״כ יתרה ב-${currency}`
+                        : `Total balance in ${currency}`
+                      : isHebrew
+                        ? "סה״כ יתרה"
+                        : "Total balance"}
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-slate-100 tabular-nums">
+                    {maskSensitiveAmount(obfuscate, `${formatMoney(amount)} ${currency}`)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {loansWithoutBalance > 0 ? (
+              <p className="text-xs text-slate-500">
+                {isHebrew
+                  ? loansWithoutBalance === 1
+                    ? "הלוואה אחת בלי יתרה"
+                    : `${loansWithoutBalance} הלוואות בלי יתרה`
+                  : loansWithoutBalance === 1
+                    ? "1 loan has no balance to add"
+                    : `${loansWithoutBalance} loans have no balance to add`}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "ההלוואות שלך" : "Your loans"}</h2>
@@ -171,7 +256,7 @@ export default async function LoansPage({ searchParams }: PageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((loan) => (
+                  {loanRows.map(({ loan, balance }) => (
                     <tr key={loan.id} className="border-b border-slate-700/80 hover:bg-slate-800/40">
                       <td className="px-4 py-3 text-slate-100">
                         <div>{maskSensitiveText(obfuscate, loan.institution_name)}</div>
@@ -211,48 +296,22 @@ export default async function LoansPage({ searchParams }: PageProps) {
                         )}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
-                        {(() => {
-                          const recorded = loan.balance_updates[0];
-                          const balance = loanListBalance(
-                            {
-                              loanAmount: decimalToNumber(loan.loan_amount) ?? 0,
-                              loanDate: loan.loan_date,
-                              monthlyRepayment: decimalToNumber(loan.monthly_repayment_amount),
-                              repaymentDay: loan.repayment_day_of_month,
-                              termMonths: loan.term_months,
-                              maturityDate: loan.maturity_date,
-                              interestRatePercent: decimalToNumber(loan.interest_rate_percent),
-                              linkedIndex: loan.interest_rate_linked_index,
-                              repaymentType: (loan.repayment_type ?? null) as LoanRepaymentType,
-                              recorded: recorded
-                                ? {
-                                    amount: decimalToNumber(recorded.balance_amount) ?? 0,
-                                    asOf: recorded.as_of_date,
-                                  }
-                                : null,
-                            },
-                            new Date(),
-                          );
-                          if (!balance) return "—";
-                          return (
+                        {balance ? (
+                          <div>
                             <div>
-                              <div>
-                                {maskSensitiveAmount(
-                                  obfuscate,
-                                  `${formatMoney(balance.amount)} ${loan.currency}`,
-                                )}
-                              </div>
-                              <div className="text-xs text-slate-500">
-                                {formatHouseholdDate(balance.asOf, dateDisplayFormat)}
-                                {balance.calculated
-                                  ? isHebrew
-                                    ? " · מחושב"
-                                    : " · Calculated"
-                                  : ""}
-                              </div>
+                              {maskSensitiveAmount(
+                                obfuscate,
+                                `${formatMoney(balance.amount)} ${loan.currency}`,
+                              )}
                             </div>
-                          );
-                        })()}
+                            <div className="text-xs text-slate-500">
+                              {formatHouseholdDate(balance.asOf, dateDisplayFormat)}
+                              {balance.calculated ? (isHebrew ? " · מחושב" : " · Calculated") : ""}
+                            </div>
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="px-4 py-3 text-slate-400">
                         {maskSensitiveAmount(obfuscate, formatLoanInterestRate(loan))}
