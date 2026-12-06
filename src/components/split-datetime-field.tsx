@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HouseholdDateIsoControl } from "@/components/household-date-field";
 import { fiveMinuteClockOptions } from "@/lib/therapy/clock-minutes";
 
@@ -24,6 +24,8 @@ type Props = {
   dateInputClassName?: string;
   timeWrapperClassName?: string;
   selectClassName?: string;
+  /** Calendar day (`yyyy-mm-dd`, or empty) whenever the date segment changes. */
+  onDateChange?: (isoYmd: string) => void;
 };
 
 export function SplitDateTimeField({
@@ -42,6 +44,7 @@ export function SplitDateTimeField({
   timeWrapperClassName = "grid grid-cols-2 gap-2",
   selectClassName =
     "w-full rounded-lg border border-slate-500 bg-slate-800 px-2 py-2 text-sm text-slate-100 shadow-sm outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500",
+  onDateChange,
 }: Props) {
   const defaultDateAriaLabel = uiLanguage === "he" ? "תאריך" : "Date";
   const defaultHourAriaLabel = uiLanguage === "he" ? "שעה" : "Hour";
@@ -51,7 +54,6 @@ export function SplitDateTimeField({
   const [date, setDate] = useState(initialDate);
   const [hour, setHour] = useState(initialHour);
   const [minute, setMinute] = useState(initialMinute);
-  const hiddenRef = useRef<HTMLInputElement>(null);
 
   const hourOptions = useMemo(
     () => Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0")),
@@ -70,12 +72,12 @@ export function SplitDateTimeField({
   }, [date, hour, minute, timeOptional]);
 
   useEffect(() => {
-    hiddenRef.current?.dispatchEvent(new Event("change", { bubbles: true }));
-  }, [value]);
+    onDateChange?.(date);
+  }, [date, onDateChange]);
 
   return (
     <div className={wrapperClassName}>
-      <input ref={hiddenRef} type="hidden" name={name} value={value} />
+      <input type="hidden" name={name} value={value} />
       <span className={compactDate ? "shrink-0" : "min-w-0 w-full"}>
         <HouseholdDateIsoControl
           valueIso={date}

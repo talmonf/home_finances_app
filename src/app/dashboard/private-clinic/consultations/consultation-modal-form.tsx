@@ -1,7 +1,7 @@
 import { ConfirmDeleteForm } from "@/components/confirm-delete";
 import { GlobalFormSubmitFeedback } from "@/components/global-form-submit-feedback";
 import { PendingSubmitButtonWithSpinner } from "@/components/pending-submit-button-with-spinner";
-import { SplitDateTimeField } from "@/components/split-datetime-field";
+import { ConsultationOccurredAtField, ConsultationOccurredOnProvider } from "./consultation-occurred-on";
 import { TherapyTransactionLinkSelect, type TherapyTransactionOption } from "@/components/therapy-transaction-link-select";
 import {
   ConsultationAmountFields,
@@ -55,6 +55,7 @@ type Labels = {
   linkedTx: string;
   clients: string;
   selectClientPlaceholder: string;
+  noDateClientHint: string;
   addAdditionalClient: string;
   remove: string;
   notes: string;
@@ -108,10 +109,13 @@ export function ConsultationModalForm({
 }) {
   const scheduling = mode === "schedule";
   const reporting = mode === "report";
+  const initialOccurredDate = initial?.occurred_at?.slice(0, 10) ?? "";
+  const initialIso = /^\d{4}-\d{2}-\d{2}$/.test(initialOccurredDate) ? initialOccurredDate : "";
 
   return (
     <ConsultationModalShell title={labels.title} closeHref={closeHref} closeLabel={labels.cancel}>
       <GlobalFormSubmitFeedback />
+      <ConsultationOccurredOnProvider initialIso={initialIso}>
       <form action={action} className="grid gap-3 md:grid-cols-2">
         <input type="hidden" name="redirect_on_success" defaultValue={redirectOnSuccess} />
         <input type="hidden" name="redirect_on_error" value={redirectOnError} />
@@ -144,6 +148,7 @@ export function ConsultationModalForm({
             labels={{
               clients: labels.clients,
               selectClientPlaceholder: labels.selectClientPlaceholder,
+              noDateClientHint: labels.noDateClientHint,
               addAdditionalClient: labels.addAdditionalClient,
               remove: labels.remove,
             }}
@@ -155,7 +160,7 @@ export function ConsultationModalForm({
               <div>
                 <label className="block text-xs text-slate-400">{labels.dateTime}</label>
                 <div className="mt-1">
-                  <SplitDateTimeField
+                  <ConsultationOccurredAtField
                     name="occurred_at"
                     required
                     timeOptional={reporting}
@@ -179,7 +184,7 @@ export function ConsultationModalForm({
             <>
               <label className="block text-xs text-slate-400">{labels.dateTime}</label>
               <div className="mt-1">
-                <SplitDateTimeField
+                <ConsultationOccurredAtField
                   name="occurred_at"
                   required
                   timeOptional
@@ -202,6 +207,7 @@ export function ConsultationModalForm({
           labels={{
             clients: labels.clients,
             selectClientPlaceholder: labels.selectClientPlaceholder,
+            noDateClientHint: labels.noDateClientHint,
             addAdditionalClient: labels.addAdditionalClient,
             remove: labels.remove,
           }}
@@ -250,6 +256,7 @@ export function ConsultationModalForm({
         </div>
         )}
       </form>
+      </ConsultationOccurredOnProvider>
       {!reporting && initial?.id && deleteAction ? (
         <ConfirmDeleteForm action={deleteAction} className="mt-5 border-t border-slate-700 pt-4">
           <input type="hidden" name="id" value={initial.id} />

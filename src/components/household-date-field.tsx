@@ -380,7 +380,12 @@ export function HouseholdDateIsoControl({
         value={text}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          const next = e.target.value;
+          setText(next);
+          const iso = parseHouseholdDateInputToIsoYmd(next.trim(), format);
+          if (iso && iso !== valueIso) onIsoChange(iso);
+        }}
         onBlur={() => {
           const t = text.trim();
           if (!t) {

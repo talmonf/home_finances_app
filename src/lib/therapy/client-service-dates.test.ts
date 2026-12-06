@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clientCoversIsoDate, clientListedForConsultationDate } from "@/lib/therapy/client-service-dates";
+import {
+  clientCoversIsoDate,
+  clientListedForConsultationDate,
+  clientShownInConsultationList,
+} from "@/lib/therapy/client-service-dates";
 
 const start = new Date(Date.UTC(2024, 0, 10));
 const end = new Date(Date.UTC(2026, 11, 31));
@@ -38,6 +42,21 @@ test("an inactive client appears only when the consultation is inside a dated sp
       { isActive: true, startDate: start, endDate: end },
       "2027-02-01",
     ),
+    false,
+  );
+});
+
+test("the consultation dropdown omits inactive clients until a date is chosen", () => {
+  const client = { isActive: false, startDate: start, endDate: end };
+  assert.equal(clientShownInConsultationList(client, "2026-12-06", false), false);
+  assert.equal(clientShownInConsultationList(client, "2026-12-06", true), true);
+  assert.equal(clientShownInConsultationList(client, "2027-02-01", true), false);
+  assert.equal(
+    clientShownInConsultationList({ isActive: true, startDate: start, endDate: end }, "2026-12-06", false),
+    true,
+  );
+  assert.equal(
+    clientShownInConsultationList({ isActive: true, startDate: start, endDate: end }, "2027-02-01", false),
     false,
   );
 });

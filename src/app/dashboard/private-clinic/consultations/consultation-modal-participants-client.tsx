@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { clientListedForConsultationDate } from "@/lib/therapy/client-service-dates";
+import { useMemo, useState } from "react";
+import { useHouseholdDateFormat, useUiLanguage } from "@/components/household-preferences-context";
+import { formatIsoDateStringForHousehold } from "@/lib/household-date-format";
+import { clientShownInConsultationList } from "@/lib/therapy/client-service-dates";
+import { useConsultationOccurredOn } from "./consultation-occurred-on";
 
 type ClientOption = {
   id: string;
@@ -23,6 +26,7 @@ type Props = {
   labels: {
     clients: string;
     selectClientPlaceholder: string;
+    noDateClientHint: string;
     addAdditionalClient: string;
     remove: string;
   };
@@ -41,43 +45,52 @@ export function ConsultationModalParticipantsPicker({
   initialParticipantIds,
   column = false,
 }: Props) {
-  const rootRef = useRef<HTMLDivElement>(null);
+  const { isoDate } = useConsultationOccurredOn();
+  const dateFormat = useHouseholdDateFormat();
+  const uiLanguage = useUiLanguage();
+  const dateChosen = /^\d{4}-\d{2}-\d{2}$/.test(isoDate);
+  const consultationDate = dateChosen ? isoDate : todayIsoDate();
   const [participantIds, setParticipantIds] = useState<string[]>(() => initialRows(initialParticipantIds));
-  const [consultationDate, setConsultationDate] = useState(todayIsoDate);
+  const [trackedDate, setTrackedDate] = useState(consultationDate);
   const selectedIds = useMemo(() => new Set(participantIds.filter(Boolean)), [participantIds]);
   const visibleClients = useMemo(
     () =>
-      clients.filter(
-        (client) =>
-          selectedIds.has(client.id) ||
-          clientListedForConsultationDate(
-            { isActive: client.isActive, startDate: client.startDate, endDate: client.endDate },
-            consultationDate,
-          ),
+      clients.filter((client) =>
+        clientShownInConsultationList(
+          { isActive: client.isActive, startDate: client.startDate, endDate: client.endDate },
+          consultationDate,
+          dateChosen,
+        ),
       ),
-    [clients, consultationDate, selectedIds],
+    [clients, consultationDate, dateChosen],
   );
+  const visibleKey = visibleClients.map((client) => client.id).join(",");
 
-  useEffect(() => {
-    const form = rootRef.current?.closest("form");
-    if (!form) return;
-    const sync = () => {
-      const raw = form.querySelector<HTMLInputElement>('input[name="occurred_at"]')?.value ?? "";
-      const iso = raw.slice(0, 10);
-      setConsultationDate(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : todayIsoDate());
-    };
-    sync();
-    form.addEventListener("change", sync);
-    return () => form.removeEventListener("change", sync);
-  }, []);
+  if (trackedDate !== consultationDate) {
+    const allowed = new Set(visibleClients.map((client) => client.id));
+    setTrackedDate(consultationDate);
+    setParticipantIds((prev) => {
+      const next = prev.map((id) => (id && !allowed.has(id) ? "" : id));
+      return next.every((id, index) => id === prev[index]) ? prev : next;
+    });
+  }
+
+  const formattedDate = formatIsoDateStringForHousehold(consultationDate, dateFormat);
+  const dateHint = dateChosen
+    ? uiLanguage === "he"
+      ? `לקוחות לתאריך ${formattedDate}.`
+      : `Clients for ${formattedDate}.`
+    : labels.noDateClientHint;
 
   return (
-    <div ref={rootRef} className={column ? undefined : "md:col-span-2"}>
+    <div className={column ? undefined : "md:col-span-2"}>
       <span className="block text-xs text-slate-400">{labels.clients}</span>
+      <p className="mt-1 text-xs text-slate-500">{dateHint}</p>
       <div className={column ? "mt-1 space-y-2" : "mt-2 space-y-2"}>
         {participantIds.map((clientId, index) => (
           <div key={`consultation-client-${index}`} className="flex items-center gap-2">
             <select
+              key={`${consultationDate}:${visibleKey}:${index}`}
               name="additional_participant_ids"
               value={clientId}
               onChange={(e) => {

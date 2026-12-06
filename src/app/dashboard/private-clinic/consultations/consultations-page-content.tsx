@@ -290,7 +290,8 @@ export async function ConsultationsPageContent({
   }
   const consultationClientOptions = modalClients.map((cl) => ({
     id: cl.id,
-    label: `${cl.first_name} ${cl.last_name ?? ""}`.trim(),
+    label:
+      `${cl.first_name} ${cl.last_name ?? ""}`.trim() + (cl.is_active ? "" : ` (${c.inactive})`),
     isActive: cl.is_active,
     startDate: serviceDateToIso(cl.start_date),
     endDate: serviceDateToIso(cl.end_date),
@@ -558,6 +559,10 @@ export async function ConsultationsPageContent({
             linkedTx: co.linkTx,
             clients: co.clients,
             selectClientPlaceholder: co.selectClientPlaceholder,
+            noDateClientHint:
+              uiLanguage === "he"
+                ? "לא נבחר תאריך. מוצגים רק לקוחות פעילים להיום."
+                : "No date selected. Only clients active today are shown.",
             addAdditionalClient: co.addAdditionalClient,
             remove: c.remove,
             notes: c.notes,
@@ -597,6 +602,10 @@ export async function ConsultationsPageContent({
             linkedTx: co.linkTx,
             clients: co.client,
             selectClientPlaceholder: co.selectClientPlaceholder,
+            noDateClientHint:
+              uiLanguage === "he"
+                ? "לא נבחר תאריך. מוצגים רק לקוחות פעילים להיום."
+                : "No date selected. Only clients active today are shown.",
             addAdditionalClient: co.addAdditionalClient,
             remove: c.remove,
             notes: c.notes,
@@ -673,6 +682,10 @@ export async function ConsultationsPageContent({
             linkedTx: co.linkTx,
             clients: co.clients,
             selectClientPlaceholder: co.selectClientPlaceholder,
+            noDateClientHint:
+              uiLanguage === "he"
+                ? "לא נבחר תאריך. מוצגים רק לקוחות פעילים להיום."
+                : "No date selected. Only clients active today are shown.",
             addAdditionalClient: co.addAdditionalClient,
             remove: c.remove,
             notes: c.notes,

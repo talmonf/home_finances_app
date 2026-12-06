@@ -45,3 +45,22 @@ export function clientListedForConsultationDate(
   if (!client.isActive && !endIso) return false;
   return clientCoversIsoDate(startIso, endIso, isoYmd);
 }
+
+/**
+ * Options for the consultation client dropdown.
+ * With no date chosen, only clients marked active and still in service today are listed.
+ * After a date is chosen, a client is listed when that day falls in their start–end span,
+ * including someone no longer marked active.
+ */
+export function clientShownInConsultationList(
+  client: {
+    isActive: boolean;
+    startDate: Date | string | null | undefined;
+    endDate: Date | string | null | undefined;
+  },
+  isoYmd: string,
+  dateChosen: boolean,
+): boolean {
+  if (!dateChosen && !client.isActive) return false;
+  return clientListedForConsultationDate(client, isoYmd);
+}
