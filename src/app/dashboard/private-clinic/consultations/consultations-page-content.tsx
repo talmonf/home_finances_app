@@ -44,6 +44,7 @@ import { PrivateClinicNavSegmentReporter } from "@/components/private-clinic-nav
 import { HouseholdDateField } from "@/components/household-date-field";
 import { PrivateClinicFilterResetButton } from "@/components/private-clinic-filter-reset-button";
 import { householdUserOnlyPrivateClinicSection } from "@/lib/household-sections";
+import { serviceDateToIso } from "@/lib/therapy/client-service-dates";
 import { occurredAtToSplitDatetimeInitial } from "@/lib/therapy/occurred-at-form";
 import { getSystemDefaultSessionMinutes, resolveSessionDurationMinutes } from "@/lib/therapy/session-duration";
 
@@ -224,7 +225,14 @@ export async function ConsultationsPageContent({
         })
       : null;
 
-  let modalClients: Array<{ id: string; first_name: string; last_name: string | null; is_active: boolean }> = [];
+  let modalClients: Array<{
+    id: string;
+    first_name: string;
+    last_name: string | null;
+    is_active: boolean;
+    start_date: Date | null;
+    end_date: Date | null;
+  }> = [];
   let modalPrograms: Array<{
     id: string;
     job_id: string;
@@ -235,12 +243,16 @@ export async function ConsultationsPageContent({
   if (modalMode === "new" || modalMode === "schedule" || modalMode === "edit") {
     const [clientsR, programsR, txRows] = await Promise.all([
       prisma.therapy_clients.findMany({
-        where: {
-          household_id: householdId,
-          OR: [{ is_active: true }, { consultation_participations: { some: {} } }],
-        },
+        where: { household_id: householdId },
         orderBy: [{ first_name: "asc" }, { last_name: "asc" }],
-        select: { id: true, first_name: true, last_name: true, is_active: true },
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          is_active: true,
+          start_date: true,
+          end_date: true,
+        },
       }),
       prisma.therapy_service_programs.findMany({
         where: {
@@ -276,6 +288,13 @@ export async function ConsultationsPageContent({
     modalPrograms = programsR;
     transactionOptions = txRows as ConsultationModalTxnRow[];
   }
+  const consultationClientOptions = modalClients.map((cl) => ({
+    id: cl.id,
+    label: `${cl.first_name} ${cl.last_name ?? ""}`.trim(),
+    isActive: cl.is_active,
+    startDate: serviceDateToIso(cl.start_date),
+    endDate: serviceDateToIso(cl.end_date),
+  }));
   let scheduleFallbackMinutes = getSystemDefaultSessionMinutes();
   if (modalMode === "schedule") {
     const settings = await prisma.therapy_settings.findUnique({
@@ -301,7 +320,11 @@ export async function ConsultationsPageContent({
       <p className="text-sm text-slate-500">{co.intro}</p>
       {sp.error && (
         <p className="rounded-lg border border-rose-700 bg-rose-950/50 px-3 py-2 text-sm text-rose-100">
-          {sp.error}
+          {sp.error === "client-dates"
+            ? uiLanguage === "he"
+              ? "תאריך הייעוץ מחוץ לתאריכי ההתחלה והסיום של הלקוח."
+              : "The consultation date is outside the client's start and end dates."
+            : sp.error}
         </p>
       )}
       {(sp.created || sp.updated || sp.deleted) && (
@@ -511,10 +534,7 @@ export async function ConsultationsPageContent({
           jobs={jobs.map((j) => ({ id: j.id, label: formatJobDisplayLabel(j) }))}
           programs={modalPrograms.map((p) => ({ id: p.id, jobId: p.job_id, label: p.name }))}
           types={consultationTypesForPicker().map((t) => ({ id: t.id, name: t.name, name_he: t.name_he }))}
-          clients={modalClients.map((cl) => ({
-            id: cl.id,
-            label: `${cl.first_name} ${cl.last_name ?? ""}`.trim() + (cl.is_active ? "" : ` (${c.inactive})`),
-          }))}
+          clients={consultationClientOptions}
           transactionOptions={transactionOptions.map((t) => ({
             id: t.id,
             transaction_date: t.transaction_date,
@@ -559,10 +579,7 @@ export async function ConsultationsPageContent({
           jobs={jobs.map((j) => ({ id: j.id, label: formatJobDisplayLabel(j) }))}
           programs={modalPrograms.map((p) => ({ id: p.id, jobId: p.job_id, label: p.name }))}
           types={consultationTypesForPicker().map((t) => ({ id: t.id, name: t.name, name_he: t.name_he }))}
-          clients={modalClients.map((cl) => ({
-            id: cl.id,
-            label: `${cl.first_name} ${cl.last_name ?? ""}`.trim() + (cl.is_active ? "" : ` (${c.inactive})`),
-          }))}
+          clients={consultationClientOptions}
           transactionOptions={[]}
           labels={{
             title: co.scheduleTitle,
@@ -616,10 +633,7 @@ export async function ConsultationsPageContent({
             name: t.name,
             name_he: t.name_he,
           }))}
-          clients={modalClients.map((cl) => ({
-            id: cl.id,
-            label: `${cl.first_name} ${cl.last_name ?? ""}`.trim() + (cl.is_active ? "" : ` (${c.inactive})`),
-          }))}
+          clients={consultationClientOptions}
           transactionOptions={transactionOptions.map((t) => ({
             id: t.id,
             transaction_date: t.transaction_date,

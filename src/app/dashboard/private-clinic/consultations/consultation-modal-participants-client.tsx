@@ -1,8 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { clientListedForConsultationDate } from "@/lib/therapy/client-service-dates";
 
-type ClientOption = { id: string; label: string };
+type ClientOption = {
+  id: string;
+  label: string;
+  isActive: boolean;
+  startDate: string | null;
+  endDate: string | null;
+};
+
+function todayIsoDate() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
 type Props = {
   clients: ClientOption[];
@@ -27,11 +41,38 @@ export function ConsultationModalParticipantsPicker({
   initialParticipantIds,
   column = false,
 }: Props) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const [participantIds, setParticipantIds] = useState<string[]>(() => initialRows(initialParticipantIds));
+  const [consultationDate, setConsultationDate] = useState(todayIsoDate);
   const selectedIds = useMemo(() => new Set(participantIds.filter(Boolean)), [participantIds]);
+  const visibleClients = useMemo(
+    () =>
+      clients.filter(
+        (client) =>
+          selectedIds.has(client.id) ||
+          clientListedForConsultationDate(
+            { isActive: client.isActive, startDate: client.startDate, endDate: client.endDate },
+            consultationDate,
+          ),
+      ),
+    [clients, consultationDate, selectedIds],
+  );
+
+  useEffect(() => {
+    const form = rootRef.current?.closest("form");
+    if (!form) return;
+    const sync = () => {
+      const raw = form.querySelector<HTMLInputElement>('input[name="occurred_at"]')?.value ?? "";
+      const iso = raw.slice(0, 10);
+      setConsultationDate(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : todayIsoDate());
+    };
+    sync();
+    form.addEventListener("change", sync);
+    return () => form.removeEventListener("change", sync);
+  }, []);
 
   return (
-    <div className={column ? undefined : "md:col-span-2"}>
+    <div ref={rootRef} className={column ? undefined : "md:col-span-2"}>
       <span className="block text-xs text-slate-400">{labels.clients}</span>
       <div className={column ? "mt-1 space-y-2" : "mt-2 space-y-2"}>
         {participantIds.map((clientId, index) => (
@@ -51,7 +92,7 @@ export function ConsultationModalParticipantsPicker({
               }
             >
               <option value="">{labels.selectClientPlaceholder}</option>
-              {clients.map((cl) => (
+              {visibleClients.map((cl) => (
                 <option key={cl.id} value={cl.id} disabled={selectedIds.has(cl.id) && cl.id !== clientId}>
                   {cl.label}
                 </option>

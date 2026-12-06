@@ -94,7 +94,7 @@ export function ConsultationModalForm({
   jobs: JobOption[];
   programs: ProgramOption[];
   types: TypeOption[];
-  clients: Array<{ id: string; label: string }>;
+  clients: Array<{ id: string; label: string; isActive: boolean; startDate: string | null; endDate: string | null }>;
   transactionOptions: TherapyTransactionOption[];
   labels: Labels;
   initial?: InitialConsultation;

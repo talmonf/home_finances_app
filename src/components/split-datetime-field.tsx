@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HouseholdDateIsoControl } from "@/components/household-date-field";
 import { fiveMinuteClockOptions } from "@/lib/therapy/clock-minutes";
 
@@ -51,6 +51,7 @@ export function SplitDateTimeField({
   const [date, setDate] = useState(initialDate);
   const [hour, setHour] = useState(initialHour);
   const [minute, setMinute] = useState(initialMinute);
+  const hiddenRef = useRef<HTMLInputElement>(null);
 
   const hourOptions = useMemo(
     () => Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0")),
@@ -68,9 +69,13 @@ export function SplitDateTimeField({
     return `${date}T${hour}:${minute}`;
   }, [date, hour, minute, timeOptional]);
 
+  useEffect(() => {
+    hiddenRef.current?.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [value]);
+
   return (
     <div className={wrapperClassName}>
-      <input type="hidden" name={name} value={value} />
+      <input ref={hiddenRef} type="hidden" name={name} value={value} />
       <span className={compactDate ? "shrink-0" : "min-w-0 w-full"}>
         <HouseholdDateIsoControl
           valueIso={date}

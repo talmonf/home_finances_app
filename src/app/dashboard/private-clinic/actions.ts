@@ -29,6 +29,7 @@ import {
   programNameShowsEndReason,
   type TherapyClientEndReason,
 } from "@/lib/therapy/client-end-reason";
+import { clientListedForConsultationDate } from "@/lib/therapy/client-service-dates";
 import { startOfTodayLocal } from "@/lib/private-clinic/reminders-logic";
 import {
   getSystemDefaultSessionMinutes,
@@ -757,6 +758,27 @@ async function assertClientForCurrentUserScope(
     select: { id: true },
   });
   return !!c;
+}
+
+async function assertClientsCoverConsultationDate(
+  householdId: string,
+  clientIds: string[],
+  occurredAtRaw: string,
+): Promise<boolean> {
+  if (clientIds.length === 0) return true;
+  const isoYmd = occurredAtRaw.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoYmd)) return false;
+  const rows = await prisma.therapy_clients.findMany({
+    where: { household_id: householdId, id: { in: clientIds } },
+    select: { id: true, is_active: true, start_date: true, end_date: true },
+  });
+  if (rows.length !== new Set(clientIds).size) return false;
+  return rows.every((row) =>
+    clientListedForConsultationDate(
+      { isActive: row.is_active, startDate: row.start_date, endDate: row.end_date },
+      isoYmd,
+    ),
+  );
 }
 
 async function hasAssociatedTreatmentsForClients(householdId: string, clientIds: string[]): Promise<boolean> {
@@ -5772,6 +5794,9 @@ export async function createTherapyConsultation(formData: FormData) {
       redirectPrivateClinicScoped(formData, "error", fallbackError, "client");
     }
   }
+  if (!(await assertClientsCoverConsultationDate(householdId, additionalParticipantIds, occurred_at_raw))) {
+    redirectPrivateClinicScoped(formData, "error", fallbackError, "client-dates");
+  }
 
   const consultationId = crypto.randomUUID();
   await prisma.$transaction(async (tx) => {
@@ -5861,6 +5886,9 @@ export async function scheduleTherapyConsultation(formData: FormData) {
       redirectPrivateClinicScoped(formData, "error", fallbackError, "client");
     }
   }
+  if (!(await assertClientsCoverConsultationDate(householdId, additionalParticipantIds, occurred_at_raw))) {
+    redirectPrivateClinicScoped(formData, "error", fallbackError, "client-dates");
+  }
 
   const consultationId = crypto.randomUUID();
   await prisma.$transaction(async (tx) => {
@@ -5922,6 +5950,20 @@ export async function rescheduleTherapyConsultation(formData: FormData) {
   const occurred_at_raw = (formData.get("occurred_at") as string)?.trim() || "";
   const occurred_at = parseScheduledConsultationStart(occurred_at_raw);
   if (!occurred_at) redirectPrivateClinicScoped(formData, "error", fallbackError, "date");
+
+  const existingParticipants = await prisma.therapy_consultation_participants.findMany({
+    where: { household_id: householdId, consultation_id: id },
+    select: { client_id: true },
+  });
+  if (
+    !(await assertClientsCoverConsultationDate(
+      householdId,
+      existingParticipants.map((participant) => participant.client_id),
+      occurred_at_raw,
+    ))
+  ) {
+    redirectPrivateClinicScoped(formData, "error", fallbackError, "client-dates");
+  }
 
   const submittedDuration = parsePositiveInt((formData.get("duration_minutes") as string | null) ?? null);
   const duration_minutes =
@@ -6022,6 +6064,9 @@ export async function updateTherapyConsultation(formData: FormData) {
     if (!(await assertClientForCurrentUserScope(householdId, userFm, participantId))) {
       redirectPrivateClinicScoped(formData, "error", fallbackError, "client");
     }
+  }
+  if (!(await assertClientsCoverConsultationDate(householdId, additionalParticipantIds, occurred_at_raw))) {
+    redirectPrivateClinicScoped(formData, "error", fallbackError, "client-dates");
   }
 
   const reporting = (formData.get("report") as string | null) === "1";
