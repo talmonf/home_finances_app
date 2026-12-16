@@ -13,13 +13,15 @@ import { maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ConfirmDeleteFormActionButton } from "@/components/confirm-delete";
+import { DashboardAddButton } from "@/components/dashboard-add-button";
+import { DashboardModal } from "@/components/dashboard-modal";
 import { createTrip, updateTrip, deleteTrip } from "./actions";
 import { EntityEventsPanel, loadFinancialEventsForEntities } from "@/components/entity-events-panel";
 
 export const dynamic = "force-dynamic";
 
 type PageProps = {
-  searchParams?: Promise<{ created?: string; updated?: string; error?: string }>;
+  searchParams?: Promise<{ created?: string; updated?: string; error?: string; modal?: string }>;
 };
 
 export default async function TripsPage({ searchParams }: PageProps) {
@@ -31,6 +33,11 @@ export default async function TripsPage({ searchParams }: PageProps) {
   const obfuscate = await getCurrentObfuscateSensitive();
   const isHebrew = uiLanguage === "he";
   const resolved = searchParams ? await searchParams : undefined;
+  const modalMode = resolved?.modal === "new" ? "new" : null;
+  const errorMessage = resolved?.error
+    ? decodeURIComponent(resolved.error.replace(/\+/g, " "))
+    : null;
+  const showPageError = Boolean(errorMessage && modalMode !== "new");
 
   const [trips, members] = await Promise.all([
     prisma.trips.findMany({
@@ -61,16 +68,16 @@ export default async function TripsPage({ searchParams }: PageProps) {
           </Link>
           <h1 className="text-2xl font-semibold text-slate-50">Trips</h1>
           <p className="text-sm text-slate-400">Track travel details and group related transactions.</p>
-          {(resolved?.created || resolved?.updated || resolved?.error) && (
+          {(resolved?.created || resolved?.updated || showPageError) && (
             <div
               className={`rounded-lg border px-3 py-2 text-xs ${
-                resolved?.error
+                showPageError
                   ? "border-rose-600 bg-rose-950/60 text-rose-100"
                   : "border-emerald-600 bg-emerald-950/40 text-emerald-100"
               }`}
             >
-              {resolved?.error
-                ? decodeURIComponent(resolved.error.replace(/\+/g, " "))
+              {showPageError
+                ? errorMessage
                 : resolved?.created
                   ? "Trip added."
                   : "Trip updated."}
@@ -78,8 +85,17 @@ export default async function TripsPage({ searchParams }: PageProps) {
           )}
         </header>
 
-        <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "הוספת נסיעה חדשה" : "Add new trip"}</h2>
+        {modalMode === "new" ? (
+          <DashboardModal
+            title={isHebrew ? "הוספת נסיעה חדשה" : "Add new trip"}
+            closeHref="/dashboard/trips"
+            closeLabel={isHebrew ? "ביטול" : "Cancel"}
+          >
+            {errorMessage ? (
+              <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                {errorMessage}
+              </div>
+            ) : null}
           <form action={createTrip} className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="mb-1 block text-xs text-slate-400">Name</label>
@@ -128,13 +144,17 @@ export default async function TripsPage({ searchParams }: PageProps) {
               <button type="submit" className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400">{isHebrew ? "הוספת נסיעה" : "Add trip"}</button>
             </div>
           </form>
-        </section>
+          </DashboardModal>
+        ) : null}
 
         <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">Trips list</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשימת נסיעות" : "Trips list"}</h2>
+            <DashboardAddButton basePath="/dashboard/trips" label={isHebrew ? "הוספת נסיעה" : "Add trip"} />
+          </div>
           {trips.length === 0 ? (
             <p className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-              {isHebrew ? "אין נסיעות עדיין. ניתן להוסיף למעלה." : "No trips yet. Add one above."}
+              {isHebrew ? "אין נסיעות עדיין." : "No trips yet."}
             </p>
           ) : (
             <div className="space-y-3">

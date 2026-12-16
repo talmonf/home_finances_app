@@ -339,12 +339,17 @@ export async function createCarService(formData: FormData) {
   const car_id = (formData.get("car_id") as string | null)?.trim() || null;
   const provider_name = (formData.get("provider_name") as string | null)?.trim();
   const serviced_at = parseDateInput((formData.get("serviced_at") as string | null)?.trim() || null);
-  if (!car_id || !provider_name || !serviced_at) return;
+  if (!car_id) return;
+  if (!provider_name || !serviced_at) {
+    redirect(`/dashboard/cars/${car_id}?modal=service-new&error=Required+fields+missing`);
+  }
 
   const credit_card_id = (formData.get("credit_card_id") as string | null)?.trim() || null;
   const bank_account_id = (formData.get("bank_account_id") as string | null)?.trim() || null;
   const error = await validateHouseholdRefs(householdId, { car_id, credit_card_id, bank_account_id });
-  if (error) return;
+  if (error) {
+    redirect(`/dashboard/cars/${car_id}?modal=service-new&error=${encodeURIComponent(error)}`);
+  }
 
   await prisma.car_services.create({
     data: {
@@ -364,6 +369,7 @@ export async function createCarService(formData: FormData) {
 
   revalidatePath(`/dashboard/cars/${car_id}`);
   revalidatePath("/dashboard/upcoming-renewals");
+  redirect(`/dashboard/cars/${car_id}`);
 }
 
 export async function updateCarService(formData: FormData) {

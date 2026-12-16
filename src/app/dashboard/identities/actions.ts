@@ -24,7 +24,11 @@ const LIST_SORT_KEYS = [
 ] as const;
 
 /** Preserves list filters/sort when redirecting after create/update (via hidden form fields). */
-function redirectToIdentitiesList(formData: FormData, flash: Record<string, string | undefined>): never {
+function redirectToIdentitiesList(
+  formData: FormData,
+  flash: Record<string, string | undefined>,
+  options?: { reopenCreate?: boolean },
+): never {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(flash)) {
     if (v !== undefined && v !== "") {
@@ -47,6 +51,9 @@ function redirectToIdentitiesList(formData: FormData, flash: Record<string, stri
   if (sortDir === "asc" || sortDir === "desc") {
     p.set("dir", sortDir);
   }
+  if (options?.reopenCreate && flash.error) {
+    p.set("modal", "new");
+  }
   const qs = p.toString();
   redirect(qs ? `/dashboard/identities?${qs}` : "/dashboard/identities");
 }
@@ -62,7 +69,7 @@ export async function createIdentity(formData: FormData) {
   await requireHouseholdMember();
   const householdId = await getCurrentHouseholdId();
   if (!householdId) {
-    redirectToIdentitiesList(formData, { error: "No household" });
+    redirectToIdentitiesList(formData, { error: "No household" }, { reopenCreate: true });
   }
 
   const family_member_id = (formData.get("family_member_id") as string | null)?.trim();
@@ -75,24 +82,24 @@ export async function createIdentity(formData: FormData) {
   if (!family_member_id || !identity_type_raw || !expiry_date_raw) {
     redirectToIdentitiesList(formData, {
       error: "Family member, type and expiry date required",
-    });
+    }, { reopenCreate: true });
   }
 
   const identity_type = parseIdentityType(identity_type_raw);
   if (identity_type === "other" && !identity_type_other) {
-    redirectToIdentitiesList(formData, { error: "Other type is required" });
+    redirectToIdentitiesList(formData, { error: "Other type is required" }, { reopenCreate: true });
   }
 
   const expiry_date = new Date(expiry_date_raw);
   if (Number.isNaN(expiry_date.getTime())) {
-    redirectToIdentitiesList(formData, { error: "Invalid expiry date" });
+    redirectToIdentitiesList(formData, { error: "Invalid expiry date" }, { reopenCreate: true });
   }
 
   const member = await prisma.family_members.findFirst({
     where: { id: family_member_id, household_id: householdId },
   });
   if (!member) {
-    redirectToIdentitiesList(formData, { error: "Invalid family member" });
+    redirectToIdentitiesList(formData, { error: "Invalid family member" }, { reopenCreate: true });
   }
 
   await prisma.identities.create({

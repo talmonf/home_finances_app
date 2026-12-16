@@ -73,7 +73,7 @@ export async function createSubscription(formData: FormData) {
   const job_id_raw = (formData.get("job_id") as string | null)?.trim() || null;
   const formCtx = subscriptionFormContext(formData);
   if (formCtx === "private_clinic_work" && !job_id_raw) {
-    redirect("/dashboard/private-clinic/work-subscriptions?error=Job+is+required");
+    redirect("/dashboard/private-clinic/work-subscriptions?modal=new&error=Job+is+required");
   }
   const status = (formData.get("status") as string | null)?.trim() || "active";
   const cancelled_at_raw = (formData.get("cancelled_at") as string | null)?.trim() || null;
@@ -83,14 +83,14 @@ export async function createSubscription(formData: FormData) {
   if (!name || !billing_interval) {
     redirect(
       formCtx === "private_clinic_work"
-        ? "/dashboard/private-clinic/work-subscriptions?error=Required+fields+missing"
+        ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Required+fields+missing"
         : "/dashboard/subscriptions?error=Required+fields+missing",
     );
   }
   if (status !== "active" && status !== "cancelled") {
     redirect(
       formCtx === "private_clinic_work"
-        ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+status"
+        ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+status"
         : "/dashboard/subscriptions?error=Invalid+status",
     );
   }
@@ -100,7 +100,7 @@ export async function createSubscription(formData: FormData) {
     if (!monthly_day_of_month_raw) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Monthly+day+is+required"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Monthly+day+is+required"
           : "/dashboard/subscriptions?modal=new&error=Monthly+day+is+required",
       );
     }
@@ -108,7 +108,7 @@ export async function createSubscription(formData: FormData) {
     if (Number.isNaN(parsedDay) || parsedDay < 1 || parsedDay > 31) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Monthly+day+must+be+between+1+and+31"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Monthly+day+must+be+between+1+and+31"
           : "/dashboard/subscriptions?error=Monthly+day+must+be+between+1+and+31",
       );
     }
@@ -119,14 +119,14 @@ export async function createSubscription(formData: FormData) {
   if (parsedFee === "missing") {
     redirect(
       formCtx === "private_clinic_work"
-        ? "/dashboard/private-clinic/work-subscriptions?error=Required+fields+missing"
+        ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Required+fields+missing"
         : "/dashboard/subscriptions?error=Required+fields+missing",
     );
   }
   if (parsedFee === "invalid") {
     redirect(
       formCtx === "private_clinic_work"
-        ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+fee+amount"
+        ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+fee+amount"
         : "/dashboard/subscriptions?error=Invalid+fee+amount",
     );
   }
@@ -137,7 +137,7 @@ export async function createSubscription(formData: FormData) {
   } catch {
     redirect(
       formCtx === "private_clinic_work"
-        ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+website+URL"
+        ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+website+URL"
         : "/dashboard/subscriptions?error=Invalid+website+URL",
     );
   }
@@ -155,7 +155,7 @@ export async function createSubscription(formData: FormData) {
     if (!card) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Credit+card+must+be+active+and+not+expired"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Credit+card+must+be+active+and+not+expired"
           : "/dashboard/subscriptions?error=Credit+card+must+be+active+and+not+expired",
       );
     }
@@ -169,7 +169,7 @@ export async function createSubscription(formData: FormData) {
     if (!dpm) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+digital+payment+method"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+digital+payment+method"
           : "/dashboard/subscriptions?error=Invalid+digital+payment+method",
       );
     }
@@ -183,7 +183,7 @@ export async function createSubscription(formData: FormData) {
     if (!member) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+family+member"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+family+member"
           : "/dashboard/subscriptions?error=Invalid+family+member",
       );
     }
@@ -198,7 +198,7 @@ export async function createSubscription(formData: FormData) {
     if (!jobRow) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+job"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+job"
           : "/dashboard/subscriptions?error=Invalid+job",
       );
     }
@@ -211,7 +211,7 @@ export async function createSubscription(formData: FormData) {
     if (Number.isNaN(start_date.getTime())) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+start+date"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+start+date"
           : "/dashboard/subscriptions?error=Invalid+start+date",
       );
     }
@@ -223,7 +223,7 @@ export async function createSubscription(formData: FormData) {
     if (Number.isNaN(renewal_date.getTime())) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+renewal+date"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+renewal+date"
           : "/dashboard/subscriptions?error=Invalid+renewal+date",
       );
     }
@@ -234,7 +234,7 @@ export async function createSubscription(formData: FormData) {
     if (!cancelled_at_raw) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Cancellation+date+required"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Cancellation+date+required"
           : "/dashboard/subscriptions?error=Cancellation+date+required",
       );
     }
@@ -242,7 +242,7 @@ export async function createSubscription(formData: FormData) {
     if (Number.isNaN(cancelled_at.getTime())) {
       redirect(
         formCtx === "private_clinic_work"
-          ? "/dashboard/private-clinic/work-subscriptions?error=Invalid+cancelled+date"
+          ? "/dashboard/private-clinic/work-subscriptions?modal=new&error=Invalid+cancelled+date"
           : "/dashboard/subscriptions?error=Invalid+cancelled+date",
       );
     }

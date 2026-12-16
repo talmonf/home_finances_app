@@ -42,7 +42,7 @@ export async function createDonation(formData: FormData) {
   await requireHouseholdMember();
   const householdId = await getCurrentHouseholdId();
   if (!householdId) {
-    redirect("/dashboard/donations?error=No+household");
+    redirect("/dashboard/donations?modal=new&error=No+household");
   }
 
   const kindRaw = (formData.get("kind") as string | null)?.trim();
@@ -71,26 +71,26 @@ export async function createDonation(formData: FormData) {
   if (renewal_date_raw) {
     const parsed = parseDateOnlyLocalNoon(renewal_date_raw);
     if (!parsed) {
-      redirect("/dashboard/donations?error=Invalid+renewal+reminder+date");
+      redirect("/dashboard/donations?modal=new&error=Invalid+renewal+reminder+date");
     }
     renewal_date = parsed;
   }
 
   if (!organization_name) {
-    redirect("/dashboard/donations?error=Organization+name+required");
+    redirect("/dashboard/donations?modal=new&error=Organization+name+required");
   }
 
   if (kindRaw !== DonationKind.one_time && kindRaw !== DonationKind.monthly_commitment) {
-    redirect("/dashboard/donations?error=Invalid+donation+type");
+    redirect("/dashboard/donations?modal=new&error=Invalid+donation+type");
   }
 
   if (statusRaw !== "active" && statusRaw !== "historic") {
-    redirect("/dashboard/donations?error=Invalid+donation+status");
+    redirect("/dashboard/donations?modal=new&error=Invalid+donation+status");
   }
   const is_active = statusRaw === "active";
 
   if (!family_member_id_raw) {
-    redirect("/dashboard/donations?error=Family+member+required");
+    redirect("/dashboard/donations?modal=new&error=Family+member+required");
   }
 
   const allowedPaymentMethods: DonationPaymentMethod[] = [
@@ -101,7 +101,7 @@ export async function createDonation(formData: FormData) {
     "other",
   ];
   if (!payment_method_raw || !allowedPaymentMethods.includes(payment_method_raw as DonationPaymentMethod)) {
-    redirect("/dashboard/donations?error=Invalid+payment+method");
+    redirect("/dashboard/donations?modal=new&error=Invalid+payment+method");
   }
   const payment_method = payment_method_raw as DonationPaymentMethod;
 
@@ -111,7 +111,7 @@ export async function createDonation(formData: FormData) {
     select: { id: true },
   });
   if (!member) {
-    redirect("/dashboard/donations?error=Invalid+family+member");
+    redirect("/dashboard/donations?modal=new&error=Invalid+family+member");
   }
 
   let credit_card_id: string | null = credit_card_id_raw;
@@ -119,7 +119,7 @@ export async function createDonation(formData: FormData) {
   let digital_payment_method_id: string | null = digital_payment_method_id_raw;
 
   if (payment_method === "credit_card") {
-    if (!credit_card_id) redirect("/dashboard/donations?error=Credit+card+required");
+    if (!credit_card_id) redirect("/dashboard/donations?modal=new&error=Credit+card+required");
     const card = await prisma.credit_cards.findFirst({
       where: {
         id: credit_card_id,
@@ -129,29 +129,29 @@ export async function createDonation(formData: FormData) {
       },
       select: { id: true },
     });
-    if (!card) redirect("/dashboard/donations?error=Invalid+credit+card");
+    if (!card) redirect("/dashboard/donations?modal=new&error=Invalid+credit+card");
   } else {
     credit_card_id = null;
   }
 
   if (payment_method === "bank_account") {
-    if (!bank_account_id) redirect("/dashboard/donations?error=Bank+account+required");
+    if (!bank_account_id) redirect("/dashboard/donations?modal=new&error=Bank+account+required");
     const acct = await prisma.bank_accounts.findFirst({
       where: { id: bank_account_id, household_id: householdId, is_active: true },
       select: { id: true },
     });
-    if (!acct) redirect("/dashboard/donations?error=Invalid+bank+account");
+    if (!acct) redirect("/dashboard/donations?modal=new&error=Invalid+bank+account");
   } else {
     bank_account_id = null;
   }
 
   if (payment_method === "digital_wallet") {
-    if (!digital_payment_method_id) redirect("/dashboard/donations?error=Digital+wallet+required");
+    if (!digital_payment_method_id) redirect("/dashboard/donations?modal=new&error=Digital+wallet+required");
     const dpm = await prisma.digital_payment_methods.findFirst({
       where: { id: digital_payment_method_id, household_id: householdId, is_active: true },
       select: { id: true },
     });
-    if (!dpm) redirect("/dashboard/donations?error=Invalid+digital+wallet");
+    if (!dpm) redirect("/dashboard/donations?modal=new&error=Invalid+digital+wallet");
   } else {
     digital_payment_method_id = null;
   }
@@ -162,7 +162,7 @@ export async function createDonation(formData: FormData) {
       where: { id: payee_id, household_id: householdId },
     });
     if (!payee) {
-      redirect("/dashboard/donations?error=Invalid+linked+payee");
+      redirect("/dashboard/donations?modal=new&error=Invalid+linked+payee");
     }
   } else {
     payee_id = null;
@@ -199,14 +199,14 @@ export async function createDonation(formData: FormData) {
     const donation_date_raw = (formData.get("donation_date") as string | null)?.trim();
     const amountParsed = parseOptionalDecimal(formData.get("one_time_amount") as string | null);
     if (!donation_date_raw) {
-      redirect("/dashboard/donations?error=Donation+date+required");
+      redirect("/dashboard/donations?modal=new&error=Donation+date+required");
     }
     if (!amountParsed.ok) {
-      redirect(`/dashboard/donations?error=${encodeURIComponent(amountParsed.error)}`);
+      redirect(`/dashboard/donations?modal=new&error=${encodeURIComponent(amountParsed.error)}`);
     }
     const donation_date = parseDateOnlyLocalNoon(donation_date_raw);
     if (!donation_date) {
-      redirect("/dashboard/donations?error=Invalid+donation+date");
+      redirect("/dashboard/donations?modal=new&error=Invalid+donation+date");
     }
 
     await prisma.donations.create({
@@ -225,17 +225,17 @@ export async function createDonation(formData: FormData) {
     const startRaw = (formData.get("commitment_start_date") as string | null)?.trim();
 
     if (!monthlyParsed.ok) {
-      redirect(`/dashboard/donations?error=${encodeURIComponent(monthlyParsed.error)}`);
+      redirect(`/dashboard/donations?modal=new&error=${encodeURIComponent(monthlyParsed.error)}`);
     }
     if (!monthsParsed.ok) {
-      redirect(`/dashboard/donations?error=${encodeURIComponent(monthsParsed.error)}`);
+      redirect(`/dashboard/donations?modal=new&error=${encodeURIComponent(monthsParsed.error)}`);
     }
 
     let commitment_start_date: Date | null = null;
     if (startRaw) {
       const parsed = parseDateOnlyLocalNoon(startRaw);
       if (!parsed) {
-        redirect("/dashboard/donations?error=Invalid+commitment+start+date");
+        redirect("/dashboard/donations?modal=new&error=Invalid+commitment+start+date");
       }
       commitment_start_date = parsed;
     }

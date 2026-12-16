@@ -23,6 +23,8 @@ import {
   updateJob,
 } from "../actions";
 import { ConfirmDeleteForm } from "@/components/confirm-delete";
+import { DashboardAddButton } from "@/components/dashboard-add-button";
+import { DashboardModal } from "@/components/dashboard-modal";
 import { EntityEventsSection } from "@/components/entity-events-panel";
 import { ProxiedFileOpenDownloadLinks } from "@/components/file-open-download-links";
 import JobDocumentUpload from "./JobDocumentUpload";
@@ -31,7 +33,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{ error?: string; modal?: string }>;
 };
 
 export default async function JobDetailsPage({ params, searchParams }: PageProps) {
@@ -44,6 +46,11 @@ export default async function JobDetailsPage({ params, searchParams }: PageProps
   const isHebrew = uiLanguage === "he";
   const { id } = await params;
   const resolved = searchParams ? await searchParams : undefined;
+  const childModal =
+    resolved?.modal === "benefit-new" || resolved?.modal === "payroll-new" ? resolved.modal : null;
+  const errorMessage = resolved?.error
+    ? decodeURIComponent(resolved.error.replace(/\+/g, " "))
+    : null;
 
   const [job, familyMembers, benefits, payrollEntries, documents, bankAccounts, creditCards] = await Promise.all([
     prisma.jobs.findFirst({
@@ -93,9 +100,9 @@ export default async function JobDetailsPage({ params, searchParams }: PageProps
           <h1 className="text-2xl font-semibold text-slate-50">
             {maskSensitiveText(obfuscate, formatJobDisplayLabel(job))}
           </h1>
-          {resolved?.error && (
+          {errorMessage && !childModal && (
             <div className="rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
-              {decodeURIComponent(resolved.error.replace(/\+/g, " "))}
+              {errorMessage}
             </div>
           )}
         </header>
@@ -252,7 +259,27 @@ export default async function JobDetailsPage({ params, searchParams }: PageProps
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "הטבות" : "Benefits"}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "הטבות" : "Benefits"}</h2>
+            <DashboardAddButton
+              href={`/dashboard/jobs/${job.id}?modal=benefit-new`}
+              label={isHebrew ? "הוספת הטבה" : "Add benefit"}
+            />
+          </div>
+          {benefits.length === 0 ? (
+            <p className="text-sm text-slate-400">{isHebrew ? "אין הטבות עדיין." : "No benefits yet."}</p>
+          ) : null}
+          {childModal === "benefit-new" ? (
+            <DashboardModal
+              title={isHebrew ? "הוספת הטבה" : "Add benefit"}
+              closeHref={`/dashboard/jobs/${job.id}`}
+              closeLabel={isHebrew ? "ביטול" : "Cancel"}
+            >
+              {errorMessage ? (
+                <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                  {errorMessage}
+                </div>
+              ) : null}
           <form action={createJobBenefit} className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 md:grid-cols-3">
             <input type="hidden" name="job_id" value={job.id} />
             <input name="benefit_type" required placeholder="Benefit type (e.g. pension)" className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100" />
@@ -265,6 +292,8 @@ export default async function JobDetailsPage({ params, searchParams }: PageProps
               {isHebrew ? "הוספת הטבה" : "Add benefit"}
             </button>
           </form>
+            </DashboardModal>
+          ) : null}
           {benefits.length > 0 && (
             <div className="overflow-x-auto rounded-xl border border-slate-700">
               <table className="w-full text-left text-sm">
@@ -300,7 +329,27 @@ export default async function JobDetailsPage({ params, searchParams }: PageProps
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשומות שכר" : "Payroll entries"}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשומות שכר" : "Payroll entries"}</h2>
+            <DashboardAddButton
+              href={`/dashboard/jobs/${job.id}?modal=payroll-new`}
+              label={isHebrew ? "הוספת רשומת שכר" : "Add payroll entry"}
+            />
+          </div>
+          {payrollEntries.length === 0 ? (
+            <p className="text-sm text-slate-400">{isHebrew ? "אין רשומות שכר עדיין." : "No payroll entries yet."}</p>
+          ) : null}
+          {childModal === "payroll-new" ? (
+            <DashboardModal
+              title={isHebrew ? "הוספת רשומת שכר" : "Add payroll entry"}
+              closeHref={`/dashboard/jobs/${job.id}`}
+              closeLabel={isHebrew ? "ביטול" : "Cancel"}
+            >
+              {errorMessage ? (
+                <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                  {errorMessage}
+                </div>
+              ) : null}
           <form action={createJobPayrollEntry} className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 md:grid-cols-3">
             <input type="hidden" name="job_id" value={job.id} />
             <HouseholdDateField name="effective_date" required className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100" />
@@ -325,6 +374,8 @@ export default async function JobDetailsPage({ params, searchParams }: PageProps
               {isHebrew ? "הוספת רשומת שכר" : "Add payroll entry"}
             </button>
           </form>
+            </DashboardModal>
+          ) : null}
           {payrollEntries.length > 0 && (
             <div className="overflow-x-auto rounded-xl border border-slate-700">
               <table className="w-full text-left text-sm">

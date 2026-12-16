@@ -10,6 +10,8 @@ import { formatCreditCardOptionLabel } from "@/lib/credit-card-label";
 import { formatHouseholdDate } from "@/lib/household-date-format";
 import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import { DonationKind } from "@/generated/prisma/enums";
+import { DashboardAddButton } from "@/components/dashboard-add-button";
+import { DashboardModal } from "@/components/dashboard-modal";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createDonation } from "./actions";
@@ -22,6 +24,7 @@ type PageProps = {
     created?: string;
     updated?: string;
     error?: string;
+    modal?: string;
   }>;
 };
 
@@ -96,6 +99,11 @@ export default async function DonationsPage({ searchParams }: PageProps) {
   const obfuscate = await getCurrentObfuscateSensitive();
   const isHebrew = uiLanguage === "he";
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const modalMode = resolvedSearchParams?.modal === "new" ? "new" : null;
+  const errorMessage = resolvedSearchParams?.error
+    ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
+    : null;
+  const showPageError = Boolean(errorMessage && modalMode !== "new");
 
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -156,17 +164,17 @@ export default async function DonationsPage({ searchParams }: PageProps) {
 
           {(resolvedSearchParams?.created ||
             resolvedSearchParams?.updated ||
-            resolvedSearchParams?.error) && (
+            showPageError) && (
             <div
               className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
-                resolvedSearchParams?.error
+                showPageError
                   ? "border-rose-600 bg-rose-950/60 text-rose-100"
                   : "border-emerald-600 bg-emerald-950/40 text-emerald-100"
               }`}
             >
               <span>
-                {resolvedSearchParams?.error
-                  ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
+                {showPageError
+                  ? errorMessage
                   : resolvedSearchParams?.created
                     ? "Donation saved."
                     : "Updated."}
@@ -175,25 +183,38 @@ export default async function DonationsPage({ searchParams }: PageProps) {
           )}
         </header>
 
-        <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "הוספת תרומה" : "Add donation"}</h2>
-          <DonationForm
-            action={createDonation}
-            payees={payees.map((p) => ({ id: p.id, name: p.name }))}
-            familyMembers={familyMembers.map((m) => ({ id: m.id, full_name: m.full_name }))}
-            creditCards={creditCards.map((c) => ({ id: c.id, label: formatCreditCardOptionLabel(c) }))}
-            bankAccounts={bankAccounts.map((a) => ({ id: a.id, label: `${a.account_name} · ${a.bank_name}` }))}
-            digitalPaymentMethods={digitalPaymentMethods.map((d) => ({ id: d.id, label: d.name }))}
-            uiLanguage={uiLanguage}
-            dateDisplayFormat={dateDisplayFormat}
-          />
-        </section>
+        {modalMode === "new" ? (
+          <DashboardModal
+            title={isHebrew ? "הוספת תרומה" : "Add donation"}
+            closeHref="/dashboard/donations"
+            closeLabel={isHebrew ? "ביטול" : "Cancel"}
+          >
+            {errorMessage ? (
+              <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                {errorMessage}
+              </div>
+            ) : null}
+            <DonationForm
+              action={createDonation}
+              payees={payees.map((p) => ({ id: p.id, name: p.name }))}
+              familyMembers={familyMembers.map((m) => ({ id: m.id, full_name: m.full_name }))}
+              creditCards={creditCards.map((c) => ({ id: c.id, label: formatCreditCardOptionLabel(c) }))}
+              bankAccounts={bankAccounts.map((a) => ({ id: a.id, label: `${a.account_name} · ${a.bank_name}` }))}
+              digitalPaymentMethods={digitalPaymentMethods.map((d) => ({ id: d.id, label: d.name }))}
+              uiLanguage={uiLanguage}
+              dateDisplayFormat={dateDisplayFormat}
+            />
+          </DashboardModal>
+        ) : null}
 
         <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">Recorded donations</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "תרומות שתועדו" : "Recorded donations"}</h2>
+            <DashboardAddButton basePath="/dashboard/donations" label={isHebrew ? "הוספת תרומה" : "Add donation"} />
+          </div>
           {rows.length === 0 ? (
             <p className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-              {isHebrew ? "אין עדיין תרומות. ניתן להוסיף למעלה." : "No donations yet. Add one above."}
+              {isHebrew ? "אין עדיין תרומות." : "No donations yet."}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-700">

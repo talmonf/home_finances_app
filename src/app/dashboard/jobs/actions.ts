@@ -229,8 +229,13 @@ export async function createJobBenefit(formData: FormData) {
 
   const job_id = (formData.get("job_id") as string | null)?.trim() || "";
   const benefit_type = (formData.get("benefit_type") as string | null)?.trim() || "";
-  if (!job_id || !benefit_type) return;
-  if (!(await validateJobBelongsToHousehold(householdId, job_id))) return;
+  if (!job_id) return;
+  if (!benefit_type) {
+    redirect(`/dashboard/jobs/${job_id}?modal=benefit-new&error=Benefit+type+is+required`);
+  }
+  if (!(await validateJobBelongsToHousehold(householdId, job_id))) {
+    redirect(`/dashboard/jobs/${job_id}?modal=benefit-new&error=Job+not+found`);
+  }
 
   await prisma.job_benefits.create({
     data: {
@@ -247,6 +252,7 @@ export async function createJobBenefit(formData: FormData) {
   });
 
   revalidatePath(`/dashboard/jobs/${job_id}`);
+  redirect(`/dashboard/jobs/${job_id}`);
 }
 
 export async function deleteJobBenefit(id: string, jobId: string) {
@@ -268,14 +274,23 @@ export async function createJobPayrollEntry(formData: FormData) {
 
   const job_id = (formData.get("job_id") as string | null)?.trim() || "";
   const effective_date_raw = (formData.get("effective_date") as string | null)?.trim() || null;
-  if (!job_id || !effective_date_raw) return;
-  if (!(await validateJobBelongsToHousehold(householdId, job_id))) return;
+  if (!job_id) return;
+  if (!effective_date_raw) {
+    redirect(`/dashboard/jobs/${job_id}?modal=payroll-new&error=Effective+date+is+required`);
+  }
+  if (!(await validateJobBelongsToHousehold(householdId, job_id))) {
+    redirect(`/dashboard/jobs/${job_id}?modal=payroll-new&error=Job+not+found`);
+  }
 
   const effective_date = parseDateInput(effective_date_raw);
-  if (!effective_date) return;
+  if (!effective_date) {
+    redirect(`/dashboard/jobs/${job_id}?modal=payroll-new&error=Invalid+effective+date`);
+  }
   const pay_period_start = parseDateInput((formData.get("pay_period_start") as string | null)?.trim() || null);
   const pay_period_end = parseDateInput((formData.get("pay_period_end") as string | null)?.trim() || null);
-  if (pay_period_start && pay_period_end && pay_period_end < pay_period_start) return;
+  if (pay_period_start && pay_period_end && pay_period_end < pay_period_start) {
+    redirect(`/dashboard/jobs/${job_id}?modal=payroll-new&error=Pay+period+end+must+be+after+start`);
+  }
 
   await prisma.job_payroll_entries.create({
     data: {
@@ -298,6 +313,7 @@ export async function createJobPayrollEntry(formData: FormData) {
   });
 
   revalidatePath(`/dashboard/jobs/${job_id}`);
+  redirect(`/dashboard/jobs/${job_id}`);
 }
 
 export async function deleteJobPayrollEntry(id: string, jobId: string) {

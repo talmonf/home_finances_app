@@ -8,7 +8,7 @@ export async function createStudyOrClass(formData: FormData) {
   await requireHouseholdMember();
   const householdId = await getCurrentHouseholdId();
   if (!householdId) {
-    redirect("/dashboard/studies-and-classes?error=No+household");
+    redirect("/dashboard/studies-and-classes?modal=new&error=No+household");
   }
 
   const name = (formData.get("name") as string | null)?.trim();
@@ -21,10 +21,10 @@ export async function createStudyOrClass(formData: FormData) {
   const description = (formData.get("description") as string | null)?.trim() || null;
 
   if (!name || !type || (type !== "study" && type !== "class")) {
-    redirect("/dashboard/studies-and-classes?error=Name+and+type+required");
+    redirect("/dashboard/studies-and-classes?modal=new&error=Name+and+type+required");
   }
   if (!family_member_id) {
-    redirect("/dashboard/studies-and-classes?error=Family+member+required");
+    redirect("/dashboard/studies-and-classes?modal=new&error=Family+member+required");
   }
 
   // Ensure family member belongs to this household
@@ -32,7 +32,7 @@ export async function createStudyOrClass(formData: FormData) {
     where: { id: family_member_id, household_id: householdId },
   });
   if (!member) {
-    redirect("/dashboard/studies-and-classes?error=Invalid+family+member");
+    redirect("/dashboard/studies-and-classes?modal=new&error=Invalid+family+member");
   }
 
   const start_date = start_date_raw ? new Date(start_date_raw) : null;

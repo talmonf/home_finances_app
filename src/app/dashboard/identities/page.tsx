@@ -9,6 +9,8 @@ import {
 import { HouseholdDateField } from "@/components/household-date-field";
 import { formatHouseholdDate } from "@/lib/household-date-format";
 import { maskSensitiveText } from "@/lib/privacy-display";
+import { DashboardAddButton } from "@/components/dashboard-add-button";
+import { DashboardModal } from "@/components/dashboard-modal";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createIdentity } from "./actions";
@@ -28,6 +30,7 @@ type PageProps = {
     created?: string;
     updated?: string;
     error?: string;
+    modal?: string;
     sort?: string;
     dir?: string;
     family_member_id?: string;
@@ -45,6 +48,11 @@ export default async function IdentitiesPage({ searchParams }: PageProps) {
   const obfuscate = await getCurrentObfuscateSensitive();
   const isHebrew = uiLanguage === "he";
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const modalMode = resolvedSearchParams?.modal === "new" ? "new" : null;
+  const errorMessage = resolvedSearchParams?.error
+    ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
+    : null;
+  const showPageError = Boolean(errorMessage && modalMode !== "new");
 
   const sort = resolvedSearchParams?.sort ?? "expiry_date";
   const dir = resolvedSearchParams?.dir === "desc" ? "desc" : "asc";
@@ -144,17 +152,17 @@ export default async function IdentitiesPage({ searchParams }: PageProps) {
 
           {(resolvedSearchParams?.created ||
             resolvedSearchParams?.updated ||
-            resolvedSearchParams?.error) && (
+            showPageError) && (
             <div
               className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
-                resolvedSearchParams?.error
+                showPageError
                   ? "border-rose-600 bg-rose-950/60 text-rose-100"
                   : "border-emerald-600 bg-emerald-950/40 text-emerald-100"
               }`}
             >
               <span>
-                {resolvedSearchParams?.error
-                  ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
+                {showPageError
+                  ? errorMessage
                   : resolvedSearchParams?.created
                     ? "Identity item added."
                     : "Updated."}
@@ -216,8 +224,17 @@ export default async function IdentitiesPage({ searchParams }: PageProps) {
           </form>
         </section>
 
-        <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "הוספה חדשה" : "Add new"}</h2>
+        {modalMode === "new" ? (
+          <DashboardModal
+            title={isHebrew ? "הוספה חדשה" : "Add new"}
+            closeHref={`/dashboard/identities?${editListContextQuery}`}
+            closeLabel={isHebrew ? "ביטול" : "Cancel"}
+          >
+            {errorMessage ? (
+              <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                {errorMessage}
+              </div>
+            ) : null}
           <form
             action={createIdentity}
             className="grid gap-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -322,17 +339,26 @@ export default async function IdentitiesPage({ searchParams }: PageProps) {
             </div>
           </form>
           {familyMembers.length === 0 && (
-            <p className="text-xs text-amber-400">
-              Add at least one family member before creating identity items.
+            <p className="mt-3 text-xs text-amber-400">
+              {isHebrew
+                ? "הוסיפו לפחות בן משפחה אחד לפני יצירת פריטי זהות."
+                : "Add at least one family member before creating identity items."}
             </p>
           )}
-        </section>
+          </DashboardModal>
+        ) : null}
 
         <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשימה" : "List"}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשימה" : "List"}</h2>
+            <DashboardAddButton
+              href={`/dashboard/identities?${editListContextQuery}&modal=new`}
+              label={isHebrew ? "הוספת פריט זהות" : "Add identity item"}
+            />
+          </div>
           {sortedIdentities.length === 0 ? (
             <p className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-              No identity items yet. Add one above.
+              {isHebrew ? "אין פריטי זהות עדיין." : "No identity items yet."}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-700">

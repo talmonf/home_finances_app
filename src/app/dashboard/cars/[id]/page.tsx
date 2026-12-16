@@ -13,6 +13,8 @@ import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CarLicenseAddButton } from "@/components/car-license-create-form";
+import { DashboardAddButton } from "@/components/dashboard-add-button";
+import { DashboardModal } from "@/components/dashboard-modal";
 import { formatCreditCardOptionLabel } from "@/lib/credit-card-label";
 import { CarLicenseRow } from "@/components/car-license-row";
 import { CarServiceRow } from "@/components/car-service-row";
@@ -23,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{ error?: string; modal?: string }>;
 };
 
 function formatInsurancePremium(paid: { toString(): string }, currency: string) {
@@ -42,6 +44,10 @@ export default async function CarDetailsPage({ params, searchParams }: PageProps
   const obfuscate = await getCurrentObfuscateSensitive();
   const { id } = await params;
   const resolved = searchParams ? await searchParams : undefined;
+  const serviceModalOpen = resolved?.modal === "service-new";
+  const errorMessage = resolved?.error
+    ? decodeURIComponent(resolved.error.replace(/\+/g, " "))
+    : null;
 
   const [car, familyMembers, creditCards, bankAccounts, services, licenses, insurancePolicies] =
     await Promise.all([
@@ -101,9 +107,9 @@ export default async function CarDetailsPage({ params, searchParams }: PageProps
             {car.custom_name ? `${maskSensitiveText(obfuscate, car.custom_name)} — ` : ""}
             {car.maker} {car.model} {car.model_year ? `(${car.model_year})` : ""}
           </h1>
-          {resolved?.error && (
+          {errorMessage && !serviceModalOpen && (
             <div className="rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
-              {decodeURIComponent(resolved.error.replace(/\+/g, " "))}
+              {errorMessage}
             </div>
           )}
         </header>
@@ -361,7 +367,27 @@ export default async function CarDetailsPage({ params, searchParams }: PageProps
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "טיפולים" : "Services"}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "טיפולים" : "Services"}</h2>
+            <DashboardAddButton
+              href={`/dashboard/cars/${car.id}?modal=service-new`}
+              label={isHebrew ? "הוספת טיפול" : "Add service"}
+            />
+          </div>
+          {services.length === 0 ? (
+            <p className="text-sm text-slate-400">{isHebrew ? "אין טיפולים עדיין." : "No services yet."}</p>
+          ) : null}
+        {serviceModalOpen ? (
+          <DashboardModal
+            title={isHebrew ? "הוספת טיפול" : "Add service"}
+            closeHref={`/dashboard/cars/${car.id}`}
+            closeLabel={isHebrew ? "ביטול" : "Cancel"}
+          >
+            {errorMessage ? (
+              <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                {errorMessage}
+              </div>
+            ) : null}
           <form action={createCarService} className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 md:grid-cols-3">
             <input type="hidden" name="car_id" value={car.id} />
             <input name="provider_name" required placeholder="Service location/provider" className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100" />
@@ -390,6 +416,8 @@ export default async function CarDetailsPage({ params, searchParams }: PageProps
               {isHebrew ? "הוספת טיפול" : "Add service"}
             </button>
           </form>
+          </DashboardModal>
+        ) : null}
           {services.length > 0 && (
             <div className="overflow-x-auto rounded-xl border border-slate-700">
               <table className="w-full min-w-[880px] text-left text-sm">

@@ -12,6 +12,8 @@ import { maskSensitiveAmount, maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Fragment } from "react";
+import { DashboardAddButton } from "@/components/dashboard-add-button";
+import { DashboardModal } from "@/components/dashboard-modal";
 import { EntityEventsPanel, loadFinancialEventsForEntities } from "@/components/entity-events-panel";
 import { createStudyOrClass, toggleStudyOrClassActive } from "./actions";
 
@@ -22,6 +24,7 @@ type PageProps = {
     created?: string;
     updated?: string;
     error?: string;
+    modal?: string;
     family_member_id?: string;
   }>;
 };
@@ -46,7 +49,15 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
   const obfuscate = await getCurrentObfuscateSensitive();
   const isHebrew = uiLanguage === "he";
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const modalMode = resolvedSearchParams?.modal === "new" ? "new" : null;
+  const errorMessage = resolvedSearchParams?.error
+    ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
+    : null;
+  const showPageError = Boolean(errorMessage && modalMode !== "new");
   const filterFamilyMemberId = resolvedSearchParams?.family_member_id?.trim() || null;
+  const studiesListHref = filterFamilyMemberId
+    ? `/dashboard/studies-and-classes?family_member_id=${encodeURIComponent(filterFamilyMemberId)}`
+    : "/dashboard/studies-and-classes";
 
   const [studies, familyMembers] = await Promise.all([
     prisma.studies_and_classes.findMany({
@@ -92,18 +103,18 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
 
           {(resolvedSearchParams?.created ||
             resolvedSearchParams?.updated ||
-            resolvedSearchParams?.error) && (
+            showPageError) && (
             <div
               className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
-                resolvedSearchParams.error
+                showPageError
                   ? "border-rose-600 bg-rose-950/60 text-rose-100"
                   : "border-emerald-600 bg-emerald-950/40 text-emerald-100"
               }`}
             >
               <span>
-                {resolvedSearchParams.error
-                  ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
-                  : resolvedSearchParams.created
+                {showPageError
+                  ? errorMessage
+                  : resolvedSearchParams?.created
                     ? "Study/class added."
                     : "Updated."}
               </span>
@@ -111,8 +122,17 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
           )}
         </header>
 
-        <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "הוספה חדשה" : "Add new"}</h2>
+        {modalMode === "new" ? (
+          <DashboardModal
+            title={isHebrew ? "הוספה חדשה" : "Add new"}
+            closeHref={studiesListHref}
+            closeLabel={isHebrew ? "ביטול" : "Cancel"}
+          >
+            {errorMessage ? (
+              <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                {errorMessage}
+              </div>
+            ) : null}
           <form
             action={createStudyOrClass}
             className="grid gap-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -228,11 +248,17 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
               </button>
             </div>
           </form>
-        </section>
+          </DashboardModal>
+        ) : null}
 
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשימה" : "List"}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+            <DashboardAddButton
+              href={`${studiesListHref}${studiesListHref.includes("?") ? "&" : "?"}modal=new`}
+              label={isHebrew ? "הוספת לימודים/חוג" : "Add study/class"}
+            />
             {familyMembers.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 <Link
@@ -260,11 +286,12 @@ export default async function StudiesAndClassesPage({ searchParams }: PageProps)
                 ))}
               </div>
             )}
+            </div>
           </div>
 
           {studies.length === 0 ? (
             <p className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-              No studies or classes yet. Add one above.
+              {isHebrew ? "אין לימודים או חוגים עדיין." : "No studies or classes yet."}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-700">

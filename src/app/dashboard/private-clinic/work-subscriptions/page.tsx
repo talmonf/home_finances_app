@@ -11,7 +11,8 @@ import { formatHouseholdDate } from "@/lib/household-date-format";
 import { HouseholdDateField } from "@/components/household-date-field";
 import { SubscriptionBillingIntervalFields } from "@/components/subscription-billing-interval-fields";
 import { formatJobDisplayLabel } from "@/lib/job-label";
-import { privateClinicWorkSubscriptions } from "@/lib/private-clinic-i18n";
+import { privateClinicCommon, privateClinicWorkSubscriptions } from "@/lib/private-clinic-i18n";
+import { DashboardModal } from "@/components/dashboard-modal";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSubscription } from "@/app/dashboard/subscriptions/actions";
@@ -40,8 +41,10 @@ function formatMoneyWithCurrency(value: unknown, currency: string, obfuscate: bo
   return `${amount} ${currency}`;
 }
 
+const WORK_SUBSCRIPTIONS_BASE = "/dashboard/private-clinic/work-subscriptions";
+
 type PageProps = {
-  searchParams?: Promise<{ created?: string; error?: string }>;
+  searchParams?: Promise<{ created?: string; error?: string; modal?: string }>;
 };
 
 export default async function WorkSubscriptionsPage({ searchParams }: PageProps) {
@@ -60,7 +63,9 @@ export default async function WorkSubscriptionsPage({ searchParams }: PageProps)
   const uiLanguage = await getCurrentUiLanguage();
   const obfuscate = await getCurrentObfuscateSensitive();
   const t = privateClinicWorkSubscriptions(uiLanguage);
+  const c = privateClinicCommon(uiLanguage);
   const resolved = searchParams ? await searchParams : undefined;
+  const modalMode = resolved?.modal === "new" ? "new" : null;
 
   const [subscriptions, jobs] = await Promise.all([
     prisma.subscriptions.findMany({
@@ -78,6 +83,11 @@ export default async function WorkSubscriptionsPage({ searchParams }: PageProps)
     }),
   ]);
 
+  const canAdd = jobs.length > 0;
+  const errorMessage = resolved?.error
+    ? decodeURIComponent(resolved.error.replace(/\+/g, " "))
+    : null;
+
   return (
     <div className="space-y-8">
       <header className="space-y-2">
@@ -85,25 +95,115 @@ export default async function WorkSubscriptionsPage({ searchParams }: PageProps)
         <p className="text-sm text-slate-400">{t.blurb}</p>
       </header>
 
-      {(resolved?.created || resolved?.error) && (
+      {(resolved?.created || (errorMessage && modalMode !== "new")) && (
         <div
           className={`rounded-lg border px-3 py-2 text-xs ${
-            resolved.error
+            errorMessage && modalMode !== "new"
               ? "border-rose-600 bg-rose-950/60 text-rose-100"
               : "border-emerald-600 bg-emerald-950/40 text-emerald-100"
           }`}
         >
-          {resolved.error
-            ? decodeURIComponent(resolved.error.replace(/\+/g, " "))
-            : t.createdMsg}
+          {errorMessage && modalMode !== "new" ? errorMessage : t.createdMsg}
         </div>
       )}
 
       <section className="space-y-4">
-        <h3 className="text-md font-medium text-slate-200">{t.addTitle}</h3>
-        {jobs.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.errJob}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-md font-medium text-slate-200">{t.listTitle}</h3>
+          {canAdd ? (
+            <Link
+              href={`${WORK_SUBSCRIPTIONS_BASE}?modal=new`}
+              className="w-full rounded-lg bg-sky-500 px-4 py-2 text-center text-sm font-semibold text-slate-950 hover:bg-sky-400 sm:w-auto"
+            >
+              {t.addBtn}
+            </Link>
+          ) : null}
+        </div>
+        {!canAdd ? <p className="text-sm text-slate-500">{t.errJob}</p> : null}
+        {subscriptions.length === 0 ? (
+          <p className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
+            {t.empty}
+          </p>
         ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-700">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-700 bg-slate-800/80">
+                  <th className="px-4 py-3 font-medium text-slate-300">{t.colName}</th>
+                  <th className="px-4 py-3 font-medium text-slate-300">{t.colJob}</th>
+                  <th className="px-4 py-3 font-medium text-slate-300">{t.colFee}</th>
+                  <th className="px-4 py-3 font-medium text-slate-300">{t.colRenewal}</th>
+                  <th className="px-4 py-3 font-medium text-slate-300">{t.colWebsite}</th>
+                  <th className="px-4 py-3 font-medium text-slate-300">{t.open}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {subscriptions.map((s) => (
+                  <tr key={s.id} className="border-b border-slate-700/80 hover:bg-slate-800/40">
+                    <td className="px-4 py-3 text-slate-100">{s.name}</td>
+                    <td className="px-4 py-3 text-slate-300">
+                      {s.job ? formatJobDisplayLabel(s.job) : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-slate-300 tabular-nums">
+                      {formatMoneyWithCurrency(s.fee_amount, s.currency, obfuscate)}
+                      <span className="ml-1 text-xs text-slate-500">
+                        (
+                        {s.billing_interval === "annual"
+                          ? t.annual
+                          : s.billing_interval === "usage"
+                            ? t.usage
+                            : t.monthly}
+                        )
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-slate-400">
+                      {s.billing_interval === "annual" && s.renewal_date
+                        ? formatHouseholdDate(s.renewal_date, dateDisplayFormat)
+                        : s.billing_interval === "monthly" && s.monthly_day_of_month
+                          ? `Day ${s.monthly_day_of_month}`
+                          : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-slate-400">
+                      {s.website_url ? (
+                        <a
+                          href={s.website_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sky-400 hover:text-sky-300"
+                        >
+                          {t.open}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/dashboard/subscriptions/${s.id}`}
+                        className="text-sky-400 hover:text-sky-300"
+                      >
+                        {t.open}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {modalMode === "new" && canAdd ? (
+        <DashboardModal
+          title={t.addTitle}
+          closeHref={WORK_SUBSCRIPTIONS_BASE}
+          closeLabel={c.cancel}
+        >
+          {errorMessage ? (
+            <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+              {errorMessage}
+            </div>
+          ) : null}
           <form
             action={createSubscription}
             className="grid gap-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -218,83 +318,8 @@ export default async function WorkSubscriptionsPage({ searchParams }: PageProps)
               </button>
             </div>
           </form>
-        )}
-      </section>
-
-      <section className="space-y-4">
-        <h3 className="text-md font-medium text-slate-200">{t.listTitle}</h3>
-        {subscriptions.length === 0 ? (
-          <p className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-            {t.empty}
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-700">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-700 bg-slate-800/80">
-                  <th className="px-4 py-3 font-medium text-slate-300">{t.colName}</th>
-                  <th className="px-4 py-3 font-medium text-slate-300">{t.colJob}</th>
-                  <th className="px-4 py-3 font-medium text-slate-300">{t.colFee}</th>
-                  <th className="px-4 py-3 font-medium text-slate-300">{t.colRenewal}</th>
-                  <th className="px-4 py-3 font-medium text-slate-300">{t.colWebsite}</th>
-                  <th className="px-4 py-3 font-medium text-slate-300">{t.open}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subscriptions.map((s) => (
-                  <tr key={s.id} className="border-b border-slate-700/80 hover:bg-slate-800/40">
-                    <td className="px-4 py-3 text-slate-100">{s.name}</td>
-                    <td className="px-4 py-3 text-slate-300">
-                      {s.job ? formatJobDisplayLabel(s.job) : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-slate-300 tabular-nums">
-                      {formatMoneyWithCurrency(s.fee_amount, s.currency, obfuscate)}
-                      <span className="ml-1 text-xs text-slate-500">
-                        (
-                        {s.billing_interval === "annual"
-                          ? t.annual
-                          : s.billing_interval === "usage"
-                            ? t.usage
-                            : t.monthly}
-                        )
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-400">
-                      {s.billing_interval === "annual" && s.renewal_date
-                        ? formatHouseholdDate(s.renewal_date, dateDisplayFormat)
-                        : s.billing_interval === "monthly" && s.monthly_day_of_month
-                          ? `Day ${s.monthly_day_of_month}`
-                          : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-slate-400">
-                      {s.website_url ? (
-                        <a
-                          href={s.website_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sky-400 hover:text-sky-300"
-                        >
-                          {t.open}
-                        </a>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/dashboard/subscriptions/${s.id}`}
-                        className="text-sky-400 hover:text-sky-300"
-                      >
-                        {t.open}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        </DashboardModal>
+      ) : null}
     </div>
   );
 }

@@ -13,6 +13,8 @@ import { maskSensitiveText } from "@/lib/privacy-display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Fragment } from "react";
+import { DashboardAddButton } from "@/components/dashboard-add-button";
+import { DashboardModal } from "@/components/dashboard-modal";
 import { EntityEventsPanel, loadFinancialEventsForEntities } from "@/components/entity-events-panel";
 import { createSignificantPurchase, toggleSignificantPurchaseActive } from "./actions";
 
@@ -41,6 +43,7 @@ type PageProps = {
     created?: string;
     updated?: string;
     error?: string;
+    modal?: string;
   }>;
 };
 
@@ -54,6 +57,11 @@ export default async function SignificantPurchasesPage({ searchParams }: PagePro
   const isHebrew = uiLanguage === "he";
   const obfuscate = await getCurrentObfuscateSensitive();
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const modalMode = resolvedSearchParams?.modal === "new" ? "new" : null;
+  const errorMessage = resolvedSearchParams?.error
+    ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
+    : null;
+  const showPageError = Boolean(errorMessage && modalMode !== "new");
   const today = startOfToday();
 
   const [purchases, familyMembers, creditCards] = await Promise.all([
@@ -99,17 +107,17 @@ export default async function SignificantPurchasesPage({ searchParams }: PagePro
             </div>
           </div>
 
-          {(resolvedSearchParams?.created || resolvedSearchParams?.updated || resolvedSearchParams?.error) && (
+          {(resolvedSearchParams?.created || resolvedSearchParams?.updated || showPageError) && (
             <div
               className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
-                resolvedSearchParams.error
+                showPageError
                   ? "border-rose-600 bg-rose-950/60 text-rose-100"
                   : "border-emerald-600 bg-emerald-950/40 text-emerald-100"
               }`}
             >
               <span>
-                {resolvedSearchParams.error
-                  ? decodeURIComponent(resolvedSearchParams.error.replace(/\+/g, " "))
+                {showPageError
+                  ? errorMessage
                   : resolvedSearchParams?.created
                     ? "Purchase added."
                     : "Updated."}
@@ -118,8 +126,17 @@ export default async function SignificantPurchasesPage({ searchParams }: PagePro
           )}
         </header>
 
-        <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "הוספה חדשה" : "Add new"}</h2>
+        {modalMode === "new" ? (
+          <DashboardModal
+            title={isHebrew ? "הוספה חדשה" : "Add new"}
+            closeHref="/dashboard/significant-purchases"
+            closeLabel={isHebrew ? "ביטול" : "Cancel"}
+          >
+            {errorMessage ? (
+              <div className="mb-4 rounded-lg border border-rose-600 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                {errorMessage}
+              </div>
+            ) : null}
           <form
             action={createSignificantPurchase}
             className="grid gap-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -254,13 +271,20 @@ export default async function SignificantPurchasesPage({ searchParams }: PagePro
               </button>
             </div>
           </form>
-        </section>
+          </DashboardModal>
+        ) : null}
 
         <section className="space-y-4">
-          <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשימה" : "List"}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-slate-200">{isHebrew ? "רשימה" : "List"}</h2>
+            <DashboardAddButton
+              basePath="/dashboard/significant-purchases"
+              label={isHebrew ? "הוספת רכישה משמעותית" : "Add significant purchase"}
+            />
+          </div>
           {purchases.length === 0 ? (
             <p className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-              No significant purchases yet. Add one above.
+              {isHebrew ? "אין רכישות משמעותיות עדיין." : "No significant purchases yet."}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-700">

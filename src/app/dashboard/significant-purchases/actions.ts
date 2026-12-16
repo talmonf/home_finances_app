@@ -30,7 +30,7 @@ function parsePurchaseSourceType(raw: string | null): SignificantPurchaseSourceT
 export async function createSignificantPurchase(formData: FormData) {
   await requireHouseholdMember();
   const householdId = await getCurrentHouseholdId();
-  if (!householdId) redirect("/dashboard/significant-purchases?error=No+household");
+  if (!householdId) redirect("/dashboard/significant-purchases?modal=new&error=No+household");
 
   const item_name = (formData.get("item_name") as string | null)?.trim() || "";
   const purchase_date_raw = (formData.get("purchase_date") as string | null)?.trim() || "";
@@ -43,36 +43,36 @@ export async function createSignificantPurchase(formData: FormData) {
 
   if (!item_name || !purchase_date_raw || !purchase_category_raw || !purchase_source_type_raw) {
     redirect(
-      "/dashboard/significant-purchases?error=Item+name,+purchase+date,+category+and+source+are+required"
+      "/dashboard/significant-purchases?modal=new&error=Item+name,+purchase+date,+category+and+source+are+required"
     );
   }
 
   const purchase_category = parsePurchaseCategory(purchase_category_raw);
-  if (!purchase_category) redirect("/dashboard/significant-purchases?error=Invalid+purchase+category");
+  if (!purchase_category) redirect("/dashboard/significant-purchases?modal=new&error=Invalid+purchase+category");
 
   const purchase_source_type = parsePurchaseSourceType(purchase_source_type_raw);
-  if (!purchase_source_type) redirect("/dashboard/significant-purchases?error=Invalid+purchase+source");
+  if (!purchase_source_type) redirect("/dashboard/significant-purchases?modal=new&error=Invalid+purchase+source");
 
   const purchase_date = new Date(purchase_date_raw);
   if (Number.isNaN(purchase_date.getTime())) {
-    redirect("/dashboard/significant-purchases?error=Invalid+purchase+date");
+    redirect("/dashboard/significant-purchases?modal=new&error=Invalid+purchase+date");
   }
 
   const warranty_expiry_date = warranty_expiry_date_raw ? new Date(warranty_expiry_date_raw) : null;
   if (warranty_expiry_date && Number.isNaN(warranty_expiry_date.getTime())) {
-    redirect("/dashboard/significant-purchases?error=Invalid+warranty+expiry+date");
+    redirect("/dashboard/significant-purchases?modal=new&error=Invalid+warranty+expiry+date");
   }
 
   if (family_member_id) {
     const fm = await prisma.family_members.findFirst({ where: { id: family_member_id, household_id: householdId } });
-    if (!fm) redirect("/dashboard/significant-purchases?error=Invalid+family+member");
+    if (!fm) redirect("/dashboard/significant-purchases?modal=new&error=Invalid+family+member");
   }
 
   const final_credit_card_id =
     purchase_source_type === "credit_card" ? credit_card_id : null;
 
   if (purchase_source_type === "credit_card" && !final_credit_card_id) {
-    redirect("/dashboard/significant-purchases?error=Credit+card+is+required+for+credit+card+source");
+    redirect("/dashboard/significant-purchases?modal=new&error=Credit+card+is+required+for+credit+card+source");
   }
 
   if (final_credit_card_id) {
@@ -86,7 +86,7 @@ export async function createSignificantPurchase(formData: FormData) {
       },
     });
     if (!card) {
-      redirect("/dashboard/significant-purchases?error=Credit+card+must+be+active+and+not+expired");
+      redirect("/dashboard/significant-purchases?modal=new&error=Credit+card+must+be+active+and+not+expired");
     }
   }
 

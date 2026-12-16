@@ -14,10 +14,10 @@ function parseDateInput(raw: string | null): Date | null {
 export async function createTrip(formData: FormData) {
   await requireHouseholdMember();
   const householdId = await getCurrentHouseholdId();
-  if (!householdId) redirect("/dashboard/trips?error=No+household");
+  if (!householdId) redirect("/dashboard/trips?modal=new&error=No+household");
 
   const name = (formData.get("name") as string | null)?.trim();
-  if (!name) redirect("/dashboard/trips?error=Name+is+required");
+  if (!name) redirect("/dashboard/trips?modal=new&error=Name+is+required");
 
   const trip_type = (formData.get("trip_type") as string | null)?.trim() || null;
   const city = (formData.get("city") as string | null)?.trim() || null;
@@ -33,7 +33,7 @@ export async function createTrip(formData: FormData) {
         select: { id: true },
       })
     : [];
-  if (memberIds.length !== members.length) redirect("/dashboard/trips?error=Invalid+family+member+selection");
+  if (memberIds.length !== members.length) redirect("/dashboard/trips?modal=new&error=Invalid+family+member+selection");
 
   const trip = await prisma.trips.create({
     data: {
