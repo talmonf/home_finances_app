@@ -32,7 +32,7 @@ const LIST_PATH = "/dashboard/private-clinic/clients";
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ error?: string; fromUpcoming?: string; modal?: string }>;
+  searchParams?: Promise<{ error?: string; fromUpcoming?: string; modal?: string; holds?: string }>;
 };
 
 export default async function PrivateClinicEditClientPage({ params, searchParams }: PageProps) {
@@ -86,7 +86,7 @@ export default async function PrivateClinicEditClientPage({ params, searchParams
   const canDeleteClient = primaryTreatmentsCount === 0 && participantTreatmentsCount === 0;
   const errorKey = resolved.error?.trim() ?? "";
   const openRelatedModal = errorKey.startsWith("rel-");
-  const openHoldModal = errorKey.startsWith("hold-");
+  const openHoldModal = errorKey.startsWith("hold-") || resolved.holds === "1";
   const currentlyOnHold = client.hold_periods.some((p) => p.ended_on == null);
   const relatedRows = client.relationships_from.map((r) => ({
     id: r.id,
@@ -192,6 +192,7 @@ export default async function PrivateClinicEditClientPage({ params, searchParams
             dateDisplayFormat={dateDisplayFormat}
             pendingLabel={uiLanguage === "he" ? "טוען…" : "Loading…"}
             periods={client.hold_periods}
+            showTitle={false}
           />
         </TherapyClientSectionModal>
       )}

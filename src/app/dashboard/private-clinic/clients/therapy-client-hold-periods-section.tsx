@@ -10,6 +10,10 @@ import {
   placeTherapyClientOnHold,
   updateTherapyClientHoldPeriod,
 } from "../actions";
+import {
+  TherapyClientHoldHistoryTable,
+  type TherapyClientHoldHistoryRow,
+} from "./therapy-client-hold-history-table";
 
 type ClStrings = ReturnType<typeof privateClinicClients>;
 type CommonStrings = ReturnType<typeof privateClinicCommon>;
@@ -38,6 +42,25 @@ const deleteBtnClass =
 const addBtnClass =
   "inline-flex w-fit items-center rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50";
 
+function toHistoryRow(
+  row: TherapyClientHoldPeriodRow,
+  cl: ClStrings,
+  dateDisplayFormat: HouseholdDateDisplayFormat,
+): TherapyClientHoldHistoryRow {
+  return {
+    id: row.id,
+    startedOnIso: utcDateToHtmlDateInputValue(row.started_on),
+    endedOnIso: utcDateToHtmlDateInputValue(row.ended_on),
+    startedOnLabel: formatHouseholdDate(row.started_on, dateDisplayFormat),
+    endedOnLabel: row.ended_on
+      ? formatHouseholdDate(row.ended_on, dateDisplayFormat)
+      : cl.holdStillOnHold,
+    reason: row.reason,
+    reasonLabel: holdReasonLabel(cl, row.reason),
+    notes: row.notes,
+  };
+}
+
 export function TherapyClientHoldPeriodsSection({
   cl,
   c,
@@ -47,6 +70,7 @@ export function TherapyClientHoldPeriodsSection({
   dateDisplayFormat,
   pendingLabel,
   periods,
+  showTitle = true,
 }: {
   cl: ClStrings;
   c: CommonStrings;
@@ -56,10 +80,12 @@ export function TherapyClientHoldPeriodsSection({
   dateDisplayFormat: HouseholdDateDisplayFormat;
   pendingLabel: string;
   periods: TherapyClientHoldPeriodRow[];
+  showTitle?: boolean;
 }) {
   const todayYmd = formatUtcYmd(clinicCalendarTodayUtc());
   const sorted = [...periods].sort((a, b) => b.started_on.getTime() - a.started_on.getTime());
   const open = sorted.find((p) => p.ended_on == null) ?? null;
+  const history = sorted.filter((p) => p.id !== open?.id);
   const statusLabel = open
     ? cl.holdOnHoldSince(formatHouseholdDate(open.started_on, dateDisplayFormat))
     : cl.holdStatusInService;
@@ -68,8 +94,10 @@ export function TherapyClientHoldPeriodsSection({
     <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-slate-50">{cl.holdPeriodsTitle}</h2>
-          <p className="mt-1 text-xs text-slate-500">{cl.holdPeriodsHelp}</p>
+          {showTitle ? (
+            <h2 className="text-lg font-semibold text-slate-50">{cl.holdPeriodsTitle}</h2>
+          ) : null}
+          <p className={`text-xs text-slate-500 ${showTitle ? "mt-1" : ""}`}>{cl.holdPeriodsHelp}</p>
         </div>
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -80,99 +108,91 @@ export function TherapyClientHoldPeriodsSection({
         </span>
       </div>
 
-      {sorted.length > 0 ? (
-        <ul className="space-y-3">
-          {sorted.map((row) => (
-            <li key={row.id} className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-              <form action={updateTherapyClientHoldPeriod} className="grid gap-3 md:grid-cols-2">
-                <input type="hidden" name="id" value={row.id} />
-                <input type="hidden" name="client_id" value={clientId} />
-                <input type="hidden" name="redirect_on_error" value={redirectOnError} />
-                <div className="space-y-1">
-                  <label htmlFor={`hold_start_${row.id}`} className="block text-xs text-slate-400">
-                    {cl.holdColStart}
-                  </label>
-                  <HouseholdDateField
-                    id={`hold_start_${row.id}`}
-                    name="started_on"
-                    required
-                    defaultIsoYmd={utcDateToHtmlDateInputValue(row.started_on)}
-                    className={fieldClass}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor={`hold_end_${row.id}`} className="block text-xs text-slate-400">
-                    {cl.holdColReturned}
-                  </label>
-                  <HouseholdDateField
-                    id={`hold_end_${row.id}`}
-                    name="ended_on"
-                    defaultIsoYmd={utcDateToHtmlDateInputValue(row.ended_on)}
-                    className={fieldClass}
-                    aria-label={row.ended_on ? cl.holdColReturned : cl.holdStillOnHold}
-                  />
-                  {!row.ended_on ? (
-                    <p className="text-xs text-slate-500">{cl.holdReturnedHint}</p>
-                  ) : null}
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor={`hold_reason_${row.id}`} className="block text-xs text-slate-400">
-                    {cl.holdColReason}
-                  </label>
-                  <select
-                    id={`hold_reason_${row.id}`}
-                    name="reason"
-                    defaultValue={row.reason ?? ""}
-                    className={fieldClass}
-                  >
-                    <option value="">{cl.holdReasonNone}</option>
-                    {HOLD_REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {holdReasonLabel(cl, r)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor={`hold_notes_${row.id}`} className="block text-xs text-slate-400">
-                    {cl.holdColNotes}
-                  </label>
-                  <input
-                    id={`hold_notes_${row.id}`}
-                    name="notes"
-                    defaultValue={row.notes ?? ""}
-                    placeholder={cl.holdNotesPlaceholder}
-                    className={fieldClass}
-                  />
-                </div>
-                {!obfuscate ? (
-                  <div className="flex flex-wrap items-center gap-2 md:col-span-2">
-                    <PendingSubmitButtonWithSpinner
-                      label={c.save}
-                      pendingLabel={pendingLabel}
-                      className={saveBtnClass}
-                    />
-                    <PendingSubmitButtonWithSpinner
-                      label={c.delete}
-                      pendingLabel={pendingLabel}
-                      formAction={deleteTherapyClientHoldPeriod}
-                      className={deleteBtnClass}
-                    />
-                  </div>
-                ) : null}
-              </form>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-slate-500">{cl.holdEmptyList}</p>
-      )}
-
-      {!obfuscate && !open ? (
+      {open ? (
+        <div className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/40 p-3">
+          <h3 className="text-sm font-semibold text-slate-200">{cl.holdCurrentTitle}</h3>
+          <form action={updateTherapyClientHoldPeriod} className="grid gap-3 md:grid-cols-2">
+            <input type="hidden" name="id" value={open.id} />
+            <input type="hidden" name="client_id" value={clientId} />
+            <input type="hidden" name="redirect_on_error" value={redirectOnError} />
+            <div className="space-y-1">
+              <label htmlFor={`hold_start_${open.id}`} className="block text-xs text-slate-400">
+                {cl.holdColStart}
+              </label>
+              <HouseholdDateField
+                id={`hold_start_${open.id}`}
+                name="started_on"
+                required
+                defaultIsoYmd={utcDateToHtmlDateInputValue(open.started_on)}
+                className={fieldClass}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={`hold_end_${open.id}`} className="block text-xs text-slate-400">
+                {cl.holdColReturned}
+              </label>
+              <HouseholdDateField
+                id={`hold_end_${open.id}`}
+                name="ended_on"
+                defaultIsoYmd={utcDateToHtmlDateInputValue(open.ended_on)}
+                className={fieldClass}
+                aria-label={cl.holdStillOnHold}
+              />
+              <p className="text-xs text-slate-500">{cl.holdReturnedHint}</p>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={`hold_reason_${open.id}`} className="block text-xs text-slate-400">
+                {cl.holdColReason}
+              </label>
+              <select
+                id={`hold_reason_${open.id}`}
+                name="reason"
+                defaultValue={open.reason ?? ""}
+                className={fieldClass}
+              >
+                <option value="">{cl.holdReasonNone}</option>
+                {HOLD_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {holdReasonLabel(cl, r)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={`hold_notes_${open.id}`} className="block text-xs text-slate-400">
+                {cl.holdColNotes}
+              </label>
+              <input
+                id={`hold_notes_${open.id}`}
+                name="notes"
+                defaultValue={open.notes ?? ""}
+                placeholder={cl.holdNotesPlaceholder}
+                className={fieldClass}
+              />
+            </div>
+            {!obfuscate ? (
+              <div className="flex flex-wrap items-center gap-2 md:col-span-2">
+                <PendingSubmitButtonWithSpinner
+                  label={c.save}
+                  pendingLabel={pendingLabel}
+                  className={saveBtnClass}
+                />
+                <PendingSubmitButtonWithSpinner
+                  label={c.delete}
+                  pendingLabel={pendingLabel}
+                  formAction={deleteTherapyClientHoldPeriod}
+                  className={deleteBtnClass}
+                />
+              </div>
+            ) : null}
+          </form>
+        </div>
+      ) : !obfuscate ? (
         <form
           action={placeTherapyClientOnHold}
-          className="grid gap-3 border-t border-slate-800 pt-3 md:grid-cols-2"
+          className="grid gap-3 rounded-lg border border-slate-800 bg-slate-950/40 p-3 md:grid-cols-2"
         >
+          <h3 className="text-sm font-semibold text-slate-200 md:col-span-2">{cl.holdNewTitle}</h3>
           <input type="hidden" name="client_id" value={clientId} />
           <input type="hidden" name="redirect_on_error" value={redirectOnError} />
           <div className="space-y-1">
@@ -223,6 +243,31 @@ export function TherapyClientHoldPeriodsSection({
           />
         </form>
       ) : null}
+
+      <TherapyClientHoldHistoryTable
+        rows={history.map((row) => toHistoryRow(row, cl, dateDisplayFormat))}
+        obfuscate={obfuscate}
+        clientId={clientId}
+        redirectOnError={redirectOnError}
+        labels={{
+          title: cl.holdHistoryTitle,
+          empty: cl.holdHistoryEmpty,
+          colStart: cl.holdColStart,
+          colReturned: cl.holdColReturned,
+          colReason: cl.holdColReason,
+          colNotes: cl.holdColNotes,
+          colActions: cl.holdColActions,
+          edit: c.edit,
+          cancel: c.cancel,
+          save: c.save,
+          delete: c.delete,
+          notesPlaceholder: cl.holdNotesPlaceholder,
+          reasonNone: cl.holdReasonNone,
+          reasonHospital: cl.holdReasonHospital,
+          reasonOther: cl.holdReasonOther,
+          pendingLabel,
+        }}
+      />
     </section>
   );
 }

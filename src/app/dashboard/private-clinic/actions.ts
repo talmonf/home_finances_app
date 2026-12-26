@@ -1969,6 +1969,18 @@ function revalidateTherapyClientHoldPaths(clientId: string) {
   revalidatePath(`${BASE}/reminders`);
 }
 
+async function redirectAfterTherapyClientHoldChange(
+  householdId: string,
+  clientId: string,
+): Promise<never> {
+  const open = await prisma.therapy_client_hold_periods.findFirst({
+    where: { household_id: householdId, client_id: clientId, ended_on: null },
+    select: { id: true },
+  });
+  const holds = open ? "" : "&holds=1";
+  redirect(`${BASE}/clients/${clientId}/edit?updated=1${holds}`);
+}
+
 async function syncTherapyClientOnHoldFlag(
   tx: Prisma.TransactionClient,
   householdId: string,
@@ -2035,7 +2047,7 @@ export async function placeTherapyClientOnHold(formData: FormData) {
 
   await logClinicUsage("clients", "hold-place", { resourceType: "client", resourceId: client_id });
   revalidateTherapyClientHoldPaths(client_id);
-  redirect(`${BASE}/clients/${client_id}/edit?updated=1`);
+  await redirectAfterTherapyClientHoldChange(householdId, client_id);
 }
 
 export async function updateTherapyClientHoldPeriod(formData: FormData) {
@@ -2097,7 +2109,7 @@ export async function updateTherapyClientHoldPeriod(formData: FormData) {
 
   await logClinicUsage("clients", "hold-update", { resourceType: "client", resourceId: client_id });
   revalidateTherapyClientHoldPaths(client_id);
-  redirect(`${BASE}/clients/${client_id}/edit?updated=1`);
+  await redirectAfterTherapyClientHoldChange(householdId, client_id);
 }
 
 export async function deleteTherapyClientHoldPeriod(formData: FormData) {
@@ -2128,7 +2140,7 @@ export async function deleteTherapyClientHoldPeriod(formData: FormData) {
 
   await logClinicUsage("clients", "hold-delete", { resourceType: "client", resourceId: client_id });
   revalidateTherapyClientHoldPaths(client_id);
-  redirect(`${BASE}/clients/${client_id}/edit?updated=1`);
+  await redirectAfterTherapyClientHoldChange(householdId, client_id);
 }
 
 // --- Families ---
