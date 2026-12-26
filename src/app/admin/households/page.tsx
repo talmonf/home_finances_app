@@ -2,6 +2,7 @@ import { getAuthSession, prisma, requireSuperAdmin } from "@/lib/auth";
 import { DASHBOARD_SECTIONS } from "@/lib/dashboard-sections";
 import { getHouseholdModuleFlags } from "@/lib/household-sections";
 import { passwordPolicyHint, validatePassword } from "@/lib/password-policy";
+import { accountEmailEquals, normalizeAccountEmail } from "@/lib/account-email";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -64,7 +65,9 @@ export default async function HouseholdsAdminPage({ searchParams }: PageProps) {
       ((formData.get("primary_currency") as string | null) || "ILS").trim();
     const privateClinicModuleOnly = formData.get("private_clinic_module_only") === "on";
     const therapistFullName = (formData.get("therapist_full_name") as string | null)?.trim();
-    const therapistEmail = (formData.get("therapist_email") as string | null)?.trim();
+    const therapistEmail = normalizeAccountEmail(
+      (formData.get("therapist_email") as string | null) ?? "",
+    );
     const therapistPassword = (formData.get("therapist_password") as string | null) ?? "";
 
     if (!name) {
@@ -83,11 +86,15 @@ export default async function HouseholdsAdminPage({ searchParams }: PageProps) {
           `/admin/households?error=${encodeURIComponent(pwCheck.errors[0] ?? "Invalid password.")}`,
         );
       }
-      const emailTaken = await prisma.users.findUnique({
-        where: { email: therapistEmail },
+      const emailTaken = await prisma.users.findFirst({
+        where: { email: accountEmailEquals(therapistEmail) },
         select: { id: true },
       });
-      if (emailTaken) {
+      const superAdminTaken = await prisma.super_admins.findFirst({
+        where: { email: accountEmailEquals(therapistEmail) },
+        select: { id: true },
+      });
+      if (emailTaken || superAdminTaken) {
         redirect(
           `/admin/households?error=${encodeURIComponent("That email is already in use by another user.")}`,
         );

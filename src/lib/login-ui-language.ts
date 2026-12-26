@@ -4,6 +4,7 @@ import { LOGIN_UI_LANGUAGE_COOKIE } from "@/lib/login-ui-language-cookie";
 import { uiLanguageFromAcceptLanguage } from "@/lib/clinic-splash-language";
 import { preferHebrewFromAcceptLanguage } from "@/lib/login-ui-language-helpers";
 import { normalizeUiLanguage, type UiLanguage } from "@/lib/ui-language";
+import { accountEmailEquals, normalizeAccountEmail } from "@/lib/account-email";
 
 /** Pre-auth login shell default (cookie and per-user lookup still override). */
 export const DEFAULT_LOGIN_UI_LANGUAGE: UiLanguage = "he";
@@ -55,13 +56,13 @@ export async function resolveLoggedOutUiLanguage(headerList: {
 export async function lookupUiLanguageForLoginEmail(
   email: string,
 ): Promise<UiLanguage | null> {
-  const normalized = email.trim().toLowerCase();
+  const normalized = normalizeAccountEmail(email);
   if (!normalized || !normalized.includes("@")) {
     return null;
   }
 
-  const user = await prisma.users.findUnique({
-    where: { email: normalized },
+  const user = await prisma.users.findFirst({
+    where: { email: accountEmailEquals(normalized) },
     select: {
       ui_language: true,
       household: { select: { ui_language: true } },

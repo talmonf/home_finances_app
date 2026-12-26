@@ -17,6 +17,7 @@ import { DEFAULT_UI_LANGUAGE, normalizeUiLanguage, type UiLanguage } from "@/lib
 import { SESSION_OBFUSCATE_COOKIE } from "@/lib/session-obfuscate-cookie";
 import { householdMemberLoginPath } from "@/lib/household-member-login-path";
 import { isPasswordExpired } from "@/lib/password-policy";
+import { accountEmailEquals, normalizeAccountEmail } from "@/lib/account-email";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -137,9 +138,13 @@ export const authOptions: NextAuthOptions = {
         }
 
         const creds = credentials as Record<string, unknown>;
+        const email = normalizeAccountEmail(credentials.email);
+        if (!email) {
+          return null;
+        }
 
-        const superAdmin = await prisma.super_admins.findUnique({
-          where: { email: credentials.email },
+        const superAdmin = await prisma.super_admins.findFirst({
+          where: { email: accountEmailEquals(email) },
         });
 
         if (superAdmin) {
@@ -159,8 +164,8 @@ export const authOptions: NextAuthOptions = {
           };
         }
 
-        const user = await prisma.users.findUnique({
-          where: { email: credentials.email },
+        const user = await prisma.users.findFirst({
+          where: { email: accountEmailEquals(email) },
           include: { household: true },
         });
 

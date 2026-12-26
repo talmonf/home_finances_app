@@ -5,6 +5,7 @@ import { getAuthSession, prisma, requireSuperAdmin } from "@/lib/auth";
 import { DASHBOARD_SECTIONS } from "@/lib/dashboard-sections";
 import { normalizeHouseholdDateDisplayFormat } from "@/lib/household-date-format";
 import { passwordPolicyHint, validatePassword } from "@/lib/password-policy";
+import { accountEmailEquals, normalizeAccountEmail } from "@/lib/account-email";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect, notFound } from "next/navigation";
@@ -78,7 +79,7 @@ export default async function HouseholdUsersPage({
     await requireSuperAdmin();
 
     const householdId = formData.get("household_id") as string;
-    const email = (formData.get("email") as string | null)?.trim();
+    const email = normalizeAccountEmail((formData.get("email") as string | null) ?? "");
     const fullName = (formData.get("full_name") as string | null)?.trim();
     const role = (formData.get("role") as string | null)?.trim();
     const userType = (formData.get("user_type") as string | null)?.trim();
@@ -134,6 +135,26 @@ export default async function HouseholdUsersPage({
           `/admin/households/${householdId}?error=${encodeURIComponent("Invalid family member selection")}`,
         );
       }
+    }
+
+    const emailTaken = await prisma.users.findFirst({
+      where: { email: accountEmailEquals(email) },
+      select: { id: true },
+    });
+    if (emailTaken) {
+      redirect(
+        `/admin/households/${householdId}?error=${encodeURIComponent("That email is already in use by another user.")}`,
+      );
+    }
+
+    const superAdminTaken = await prisma.super_admins.findFirst({
+      where: { email: accountEmailEquals(email) },
+      select: { id: true },
+    });
+    if (superAdminTaken) {
+      redirect(
+        `/admin/households/${householdId}?error=${encodeURIComponent("That email is already in use by another user.")}`,
+      );
     }
 
     const passwordHash = await bcrypt.hash(password, 12);

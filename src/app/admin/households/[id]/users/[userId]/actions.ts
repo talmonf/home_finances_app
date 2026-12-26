@@ -6,6 +6,7 @@ import { DASHBOARD_SECTIONS } from "@/lib/dashboard-sections";
 import { normalizeHouseholdDateDisplayFormat } from "@/lib/household-date-format";
 import { upsertUserEnabledSections } from "@/lib/household-sections";
 import { normalizeUiLanguage } from "@/lib/ui-language";
+import { accountEmailEquals, normalizeAccountEmail } from "@/lib/account-email";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -31,7 +32,7 @@ export async function updateHouseholdUser(formData: FormData) {
 
   const householdId = (formData.get("household_id") as string | null)?.trim();
   const userId = (formData.get("user_id") as string | null)?.trim();
-  const email = (formData.get("email") as string | null)?.trim();
+  const email = normalizeAccountEmail((formData.get("email") as string | null) ?? "");
   const fullName = (formData.get("full_name") as string | null)?.trim();
   const role = (formData.get("role") as string | null)?.trim();
   const userType = (formData.get("user_type") as string | null)?.trim();
@@ -80,6 +81,29 @@ export async function updateHouseholdUser(formData: FormData) {
   });
   if (!existing) {
     redirect(`/admin/households/${householdId}?error=${encodeURIComponent("User not found")}`);
+  }
+
+  const emailTaken = await prisma.users.findFirst({
+    where: {
+      email: accountEmailEquals(email),
+      NOT: { id: userId },
+    },
+    select: { id: true },
+  });
+  if (emailTaken) {
+    redirect(
+      `/admin/households/${householdId}/users/${userId}?error=${encodeURIComponent("That email is already in use by another user.")}`,
+    );
+  }
+
+  const superAdminTaken = await prisma.super_admins.findFirst({
+    where: { email: accountEmailEquals(email) },
+    select: { id: true },
+  });
+  if (superAdminTaken) {
+    redirect(
+      `/admin/households/${householdId}/users/${userId}?error=${encodeURIComponent("That email is already in use by another user.")}`,
+    );
   }
 
   if (familyMemberId) {
