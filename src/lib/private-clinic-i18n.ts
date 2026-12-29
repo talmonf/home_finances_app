@@ -384,6 +384,22 @@ export function privateClinicClients(lang: UiLanguage) {
     relManage: p("Manage", "ניהול"),
     lastNameOptional: p("Last name (optional)", "שם משפחה (אופציונלי)"),
     idOptional: p("ID (optional)", "ת״ז (אופציונלי)"),
+    dateOfBirthOptional: p("Date of birth (optional)", "תאריך לידה (אופציונלי)"),
+    ageAtStartOfHospitalization: p(
+      "Age (upon start of hospitalization)",
+      "גיל (בתחילת האשפוז)",
+    ),
+    ageAtStartHintCalculated: p(
+      "Calculated from date of birth and the start date, not today's date.",
+      "מחושב מתאריך הלידה ומתאריך ההתחלה, לא מהתאריך של היום.",
+    ),
+    ageAtStartHintManual: p(
+      "Enter the age if the full date of birth is not available.",
+      "הזינו את הגיל אם תאריך הלידה המלא אינו ידוע.",
+    ),
+    genderOptional: p("Gender (optional)", "מין (אופציונלי)"),
+    genderMale: p("Male", "זכר"),
+    genderFemale: p("Female", "נקבה"),
     email: p("Email", "דוא״ל"),
     composeEmail: p("Compose", "כתיבת דוא״ל"),
     callNumber: p("Call", "חיוג"),
@@ -501,6 +517,13 @@ export function privateClinicClients(lang: UiLanguage) {
     ),
     errNotfound: p("Client not found.", "הלקוח לא נמצא."),
     errRange: p("End date cannot be before start date.", "תאריך הסיום לא יכול להיות לפני תאריך ההתחלה."),
+    errDateOfBirth: p("Date of birth is invalid.", "תאריך הלידה אינו תקין."),
+    errDateOfBirthAfterStart: p(
+      "Date of birth cannot be after the start date.",
+      "תאריך הלידה לא יכול להיות אחרי תאריך ההתחלה.",
+    ),
+    errGender: p("Gender is invalid.", "המין אינו תקין."),
+    errAgeAtStart: p("Age must be a whole number from 0 to 130.", "הגיל חייב להיות מספר שלם בין 0 ל־130."),
     errEndReason: p(
       "End reason is required when an end date is set for this program.",
       "סיבת סיום נדרשת כשמוגדר תאריך סיום לתכנית זו.",

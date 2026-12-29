@@ -14,6 +14,8 @@ Run scripts **in numeric order** (001 → 002 → …), not in the order listed 
 
 Check off each script after you run it. Newest first — same order as the detailed table below. Skip items your DB already has.
 
+- [x] 158_therapy_clients_age_at_start.sql
+- [x] 157_therapy_clients_dob_and_gender.sql
 - [x] 156_loan_repayment_events.sql
 - [x] 155_financial_events.sql
 - [x] 154_loans_page_link_activity.sql
@@ -177,6 +179,8 @@ Check off each script after you run it. Newest first — same order as the detai
 
 | #   | Script | Type | Description |
 |-----|--------|------|-------------|
+| 158 | `158_therapy_clients_age_at_start.sql` | ALTER | `therapy_clients`: optional `age_at_start` (years at the start of hospitalization), used when the full date of birth is not available. |
+| 157 | `157_therapy_clients_dob_and_gender.sql` | ALTER | `therapy_clients`: optional `date_of_birth` and `gender` (`male` / `female`). Age at the start of hospitalization is calculated from date of birth and `start_date`. |
 | 156 | `156_loan_repayment_events.sql` | ALTER | `loan_repayments.financial_event_id` links a repayment to its journal event. Existing repayments get a partial-repayment event. |
 | 155 | `155_financial_events.sql` | CREATE | `financial_events`: dated journal entries linked to a household record (loan taken or repaid, asset bought or sold, or a custom note). The linked record is not updated. |
 | 154 | `154_loans_page_link_activity.sql` | ALTER/CREATE | `loans`: loan page URL, repayment type, term in months, linked product name and number. Tables `loan_balance_updates` and `loan_repayments`. |

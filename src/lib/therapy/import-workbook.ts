@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/auth";
 import { parseTherapyClientEndReason } from "@/lib/therapy/client-end-reason";
+import { parseTherapyClientGender } from "@/lib/therapy/client-gender";
+import { parseAgeAtStartYears, resolveAgeAtStartForSave } from "@/lib/therapy/client-age-at-start";
 import * as XLSX from "xlsx";
 
 type Row = Record<string, string | number | boolean | undefined>;
@@ -173,6 +175,18 @@ export async function importTherapyWorkbook(params: {
         first_name,
         last_name: str(r.last_name) || null,
         id_number: str(r.id_number) || null,
+        date_of_birth: str(r.date_of_birth) ? new Date(str(r.date_of_birth)) : null,
+        age_at_start: (() => {
+          const dateOfBirth = str(r.date_of_birth) ? new Date(str(r.date_of_birth)) : null;
+          const startDate = str(r.start_date) ? new Date(str(r.start_date)) : null;
+          const parsedAge = parseAgeAtStartYears(str(r.age_at_start));
+          return resolveAgeAtStartForSave({
+            dateOfBirth: dateOfBirth && !Number.isNaN(dateOfBirth.getTime()) ? dateOfBirth : null,
+            startDate: startDate && !Number.isNaN(startDate.getTime()) ? startDate : null,
+            enteredAge: parsedAge.ok ? parsedAge.value : null,
+          });
+        })(),
+        gender: parseTherapyClientGender(str(r.gender)),
         start_date: str(r.start_date) ? new Date(str(r.start_date)) : null,
         end_date: str(r.end_date) ? new Date(str(r.end_date)) : null,
         end_reason: parseTherapyClientEndReason(str(r.end_reason)),

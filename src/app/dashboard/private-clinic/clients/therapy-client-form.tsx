@@ -10,6 +10,8 @@ import type { TherapyClientFamilyOption, TherapyClientFormJobOption, TherapyClie
 import { PendingSubmitButtonWithSpinner } from "@/components/pending-submit-button-with-spinner";
 import { TherapyClientPersonalDetailsFields } from "./therapy-client-personal-details-fields";
 import { TherapyClientBillingSection } from "./therapy-client-billing-section";
+import { TherapyClientAgeAtStartField } from "./therapy-client-age-at-start-field";
+import type { TherapyClientGender } from "@/lib/therapy/client-gender";
 
 type ClStrings = ReturnType<typeof privateClinicClients>;
 type CommonStrings = ReturnType<typeof privateClinicCommon>;
@@ -21,6 +23,9 @@ export type TherapyClientFormEditRow = {
   first_name: string;
   last_name: string | null;
   id_number: string | null;
+  date_of_birth: Date | null;
+  age_at_start: number | null;
+  gender: TherapyClientGender | null;
   start_date: Date | null;
   end_date: Date | null;
   end_reason: TherapyClientEndReason | null;
@@ -310,6 +315,75 @@ export function TherapyClientForm({
         uiLanguage={uiLanguage}
         dateFieldClassName="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
       />
+
+      <div className="space-y-1">
+        <label htmlFor={`${idPrefix}_date_of_birth`} className="block text-xs text-slate-400">
+          {cl.dateOfBirthOptional}
+        </label>
+        {obfuscateEdit(obfuscate, mode) && client ? (
+          <input
+            type="hidden"
+            name="date_of_birth"
+            value={utcDateToHtmlDateInputValue(client.date_of_birth ?? null)}
+          />
+        ) : null}
+        {obfuscateEdit(obfuscate, mode) ? (
+          <input
+            id={`${idPrefix}_date_of_birth`}
+            readOnly
+            value={client?.date_of_birth ? OBFUSCATED : ""}
+            className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          />
+        ) : (
+          <HouseholdDateField
+            id={`${idPrefix}_date_of_birth`}
+            name="date_of_birth"
+            defaultIsoYmd={utcDateToHtmlDateInputValue(client?.date_of_birth ?? null)}
+            className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          />
+        )}
+      </div>
+
+      <TherapyClientAgeAtStartField
+        id={`${idPrefix}_age_at_start`}
+        dateOfBirthName="date_of_birth"
+        startDateName="start_date"
+        defaultDateOfBirthIso={utcDateToHtmlDateInputValue(client?.date_of_birth ?? null)}
+        defaultStartDateIso={utcDateToHtmlDateInputValue(client?.start_date ?? null)}
+        defaultAgeAtStart={client?.age_at_start ?? null}
+        obfuscate={obfuscateEdit(obfuscate, mode)}
+        label={cl.ageAtStartOfHospitalization}
+        hintCalculated={cl.ageAtStartHintCalculated}
+        hintManual={cl.ageAtStartHintManual}
+      />
+
+      <div className="space-y-1">
+        <label htmlFor={`${idPrefix}_gender`} className="block text-xs text-slate-400">
+          {cl.genderOptional}
+        </label>
+        {obfuscateEdit(obfuscate, mode) && client ? (
+          <input type="hidden" name="gender" value={client.gender ?? ""} />
+        ) : null}
+        {obfuscateEdit(obfuscate, mode) ? (
+          <input
+            id={`${idPrefix}_gender`}
+            readOnly
+            value={client?.gender ? OBFUSCATED : ""}
+            className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          />
+        ) : (
+          <select
+            id={`${idPrefix}_gender`}
+            name="gender"
+            defaultValue={client?.gender ?? ""}
+            className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+          >
+            <option value="">{c.none}</option>
+            <option value="male">{cl.genderMale}</option>
+            <option value="female">{cl.genderFemale}</option>
+          </select>
+        )}
+      </div>
 
       <div className="space-y-1">
         <label htmlFor={`${idPrefix}_disability_status`} className="block text-xs text-slate-400">

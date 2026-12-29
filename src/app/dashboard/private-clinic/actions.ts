@@ -30,6 +30,8 @@ import {
   type TherapyClientEndReason,
 } from "@/lib/therapy/client-end-reason";
 import { clientListedForConsultationDate } from "@/lib/therapy/client-service-dates";
+import { parseTherapyClientGender } from "@/lib/therapy/client-gender";
+import { parseAgeAtStartYears, resolveAgeAtStartForSave } from "@/lib/therapy/client-age-at-start";
 import { startOfTodayLocal } from "@/lib/private-clinic/reminders-logic";
 import {
   getSystemDefaultSessionMinutes,
@@ -397,6 +399,30 @@ function parseDate(raw: string | null | undefined): Date | null {
   if (!raw?.trim()) return null;
   const d = new Date(raw);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function parseTherapyClientDemographics(
+  formData: FormData,
+):
+  | {
+      ok: true;
+      date_of_birth: Date | null;
+      age_at_start: number | null;
+      gender: ReturnType<typeof parseTherapyClientGender>;
+    }
+  | { ok: false; error: "date-of-birth" | "gender" | "age-at-start" } {
+  const dateOfBirthRaw = (formData.get("date_of_birth") as string | null)?.trim() || "";
+  const date_of_birth = dateOfBirthRaw ? parseDate(dateOfBirthRaw) : null;
+  if (dateOfBirthRaw && !date_of_birth) return { ok: false, error: "date-of-birth" };
+
+  const genderRaw = (formData.get("gender") as string | null)?.trim() || "";
+  const gender = parseTherapyClientGender(genderRaw);
+  if (genderRaw && !gender) return { ok: false, error: "gender" };
+
+  const ageParsed = parseAgeAtStartYears((formData.get("age_at_start") as string | null) ?? null);
+  if (!ageParsed.ok) return { ok: false, error: "age-at-start" };
+
+  return { ok: true, date_of_birth, age_at_start: ageParsed.value, gender };
 }
 
 function getTimeZoneOffsetMinutes(atUtcInstant: Date, timeZone: string): number {
@@ -1632,6 +1658,13 @@ export async function createTherapyClient(formData: FormData) {
   if (startDate && endDate && endDate < startDate) {
     redirectTherapyClientFormError(formData, fallbackErrorPath, "range");
   }
+  const demographics = parseTherapyClientDemographics(formData);
+  if (!demographics.ok) {
+    redirectTherapyClientFormError(formData, fallbackErrorPath, demographics.error);
+  }
+  if (demographics.date_of_birth && startDate && demographics.date_of_birth > startDate) {
+    redirectTherapyClientFormError(formData, fallbackErrorPath, "date-of-birth-after-start");
+  }
   const end_reason = await resolveTherapyClientEndReasonForSave({
     householdId,
     endDate,
@@ -1652,6 +1685,13 @@ export async function createTherapyClient(formData: FormData) {
         first_name,
         last_name: (formData.get("last_name") as string)?.trim() || null,
         id_number: (formData.get("id_number") as string)?.trim() || null,
+        date_of_birth: demographics.date_of_birth,
+        age_at_start: resolveAgeAtStartForSave({
+          dateOfBirth: demographics.date_of_birth,
+          startDate,
+          enteredAge: demographics.age_at_start,
+        }),
+        gender: demographics.gender,
         start_date: startDate,
         end_date: endDate,
         end_reason,
@@ -1754,6 +1794,13 @@ export async function updateTherapyClient(formData: FormData) {
   if (startDate && endDate && endDate < startDate) {
     redirectTherapyClientFormError(formData, `${BASE}/clients/${id}/edit`, "range");
   }
+  const demographics = parseTherapyClientDemographics(formData);
+  if (!demographics.ok) {
+    redirectTherapyClientFormError(formData, `${BASE}/clients/${id}/edit`, demographics.error);
+  }
+  if (demographics.date_of_birth && startDate && demographics.date_of_birth > startDate) {
+    redirectTherapyClientFormError(formData, `${BASE}/clients/${id}/edit`, "date-of-birth-after-start");
+  }
   const end_reason = await resolveTherapyClientEndReasonForSave({
     householdId,
     endDate,
@@ -1774,6 +1821,13 @@ export async function updateTherapyClient(formData: FormData) {
           first_name: (formData.get("first_name") as string)?.trim() || "",
           last_name: (formData.get("last_name") as string)?.trim() || null,
           id_number: (formData.get("id_number") as string)?.trim() || null,
+          date_of_birth: demographics.date_of_birth,
+          age_at_start: resolveAgeAtStartForSave({
+            dateOfBirth: demographics.date_of_birth,
+            startDate,
+            enteredAge: demographics.age_at_start,
+          }),
+          gender: demographics.gender,
           start_date: startDate,
           end_date: endDate,
           end_reason,

@@ -2164,6 +2164,13 @@ enum TherapyClientEndReason {
   @@map("therapy_client_end_reason")
 }
 
+enum TherapyClientGender {
+  male
+  female
+
+  @@map("therapy_client_gender")
+}
+
 model private_clinic_reminders {
   id               String   @id @default(uuid())
   household_id     String
@@ -2277,6 +2284,10 @@ model therapy_clients {
   first_name         String
   last_name          String?
   id_number          String?
+  date_of_birth      DateTime? @db.Date
+  /// Age in years at the start of hospitalization. Calculated from date of birth when both dates exist; otherwise entered explicitly.
+  age_at_start       Int?
+  gender             TherapyClientGender?
   visits_per_period_count Int?
   visits_per_period_weeks Int?
   disability_status  String?
